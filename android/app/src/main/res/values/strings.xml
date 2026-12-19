@@ -56,7 +56,6 @@
     <string name="state_restoring">Restaurando a la galería…</string>
     <string name="restoring_progress">Restaurando %1$d de %2$d · %3$s</string>
     <string name="notif_restored_title">Restauración completada</string>
-    <string name="notif_restored_text">%1$d fotos han vuelto a la galería.</string>
     <string name="grant_gallery">Permitir acceso a la galería</string>
     <string name="partial_access">Acceso limitado: ExtraLife solo ve las fotos que elegiste. Para archivar toda la galería, permite el acceso a todas.</string>
     <string name="location_why">Para guardar el original exacto, ExtraLife necesita el permiso «Ubicación de fotos». Sin él, Android elimina las coordenadas GPS de las fotos al leerlas.</string>
@@ -83,7 +82,6 @@
     <string name="stat_pc">PC</string>
     <string name="pc_online">Conectado (%1$s)</string>
     <string name="pc_offline">No disponible</string>
-    <string name="ready_to_free">%1$d archivos verificados en el PC: puedes liberar %2$s</string>
     <string name="free_space">Liberar espacio</string>
     <string name="gallery_empty">No hay fotos todavía. Comprueba los permisos o escanea la galería.</string>
 
@@ -214,7 +212,23 @@
     <string name="uploading_prepare">Preparando…</string>
     <string name="uploading_progress">%1$d de %2$d · %3$s de %4$s</string>
     <string name="notif_ready_title">Listo para liberar espacio</string>
-    <string name="notif_ready_text">%1$d fotos verificadas en el PC. Toca para liberar %2$s.</string>
     <string name="notif_error_title">Error al archivar</string>
     <string name="notif_stopped_title">Archivado detenido</string>
+
+    <plurals name="ready_to_free">
+        <item quantity="one">%1$d archivo verificado en el PC: puedes liberar %2$s</item>
+        <item quantity="other">%1$d archivos verificados en el PC: puedes liberar %2$s</item>
+    </plurals>
+    <plurals name="notif_ready_text">
+        <item quantity="one">%1$d foto verificada en el PC. Toca para liberar %2$s.</item>
+        <item quantity="other">%1$d fotos verificadas en el PC. Toca para liberar %2$s.</item>
+    </plurals>
+    <plurals name="notif_restored_text">
+        <item quantity="one">%1$d foto ha vuelto a la galería.</item>
+        <item quantity="other">%1$d fotos han vuelto a la galería.</item>
+    </plurals>
+    <plurals name="scan_result">
+        <item quantity="one">Galería: %1$d elementos (%2$d nuevo)</item>
+        <item quantity="other">Galería: %1$d elementos (%2$d nuevos)</item>
+    </plurals>
 </resources>

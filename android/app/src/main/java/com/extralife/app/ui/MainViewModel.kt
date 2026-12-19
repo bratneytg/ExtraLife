@@ -1,6 +1,7 @@
 package com.extralife.app.ui
 
 import android.app.Application
+import com.extralife.app.R
 import android.app.PendingIntent
 import android.net.Uri
 import android.os.Build
@@ -107,9 +108,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- Escaneo y servidor ----------------
 
-    fun scanNowInApp() = launchBusy("Escaneando la galería…") {
+    /** Escaneo al abrir la app (silencioso) o pedido por el usuario (muestra el resultado). */
+    fun scanNowInApp(userRequested: Boolean = false) = launchBusy("Escaneando la galería…") {
         val r = g.scanner.scan(includeVideos = true)
-        _ui.update { it.copy(message = "Galería: ${r.total} elementos (${r.added} nuevos)") }
+        if (userRequested || r.added > 0) {
+            val res = getApplication<Application>().resources
+            _ui.update { it.copy(message = res.getQuantityString(R.plurals.scan_result, r.added, r.total, r.added)) }
+        }
         WorkScheduler.scanNow(getApplication())
     }
 

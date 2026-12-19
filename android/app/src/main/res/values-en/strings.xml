@@ -51,4 +51,21 @@
     <string name="stop">Stop</string>
     <string name="share">Share</string>
     <string name="info">Info</string>
+
+    <plurals name="ready_to_free">
+        <item quantity="one">%1$d file verified on the PC: you can free %2$s</item>
+        <item quantity="other">%1$d files verified on the PC: you can free %2$s</item>
+    </plurals>
+    <plurals name="notif_ready_text">
+        <item quantity="one">%1$d photo verified on the PC. Tap to free %2$s.</item>
+        <item quantity="other">%1$d photos verified on the PC. Tap to free %2$s.</item>
+    </plurals>
+    <plurals name="notif_restored_text">
+        <item quantity="one">%1$d photo is back in the gallery.</item>
+        <item quantity="other">%1$d photos are back in the gallery.</item>
+    </plurals>
+    <plurals name="scan_result">
+        <item quantity="one">Gallery: %1$d items (%2$d new)</item>
+        <item quantity="other">Gallery: %1$d items (%2$d new)</item>
+    </plurals>
 </resources>

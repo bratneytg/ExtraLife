@@ -43,7 +43,7 @@ class TransferRunner(private val context: Context) {
                 if (ready.isNotEmpty()) {
                     Notifications.post(
                         context, Notifications.ID_READY, context.getString(R.string.notif_ready_title),
-                        context.getString(R.string.notif_ready_text, ready.size, Restorer.human(ready.sumOf { it.size })),
+                        context.resources.getQuantityString(R.plurals.notif_ready_text, ready.size, ready.size, Restorer.human(ready.sumOf { it.size })),
                         route = "free"
                     )
                 }
@@ -55,7 +55,7 @@ class TransferRunner(private val context: Context) {
             }
             if (res.restored > 0) {
                 Notifications.post(context, Notifications.ID_READY, context.getString(R.string.notif_restored_title),
-                    context.getString(R.string.notif_restored_text, res.restored))
+                    context.resources.getQuantityString(R.plurals.notif_restored_text, res.restored, res.restored))
             }
             return Result(up.verified, res.restored, up.failed + res.failed, res.stoppedReason)
         } finally {

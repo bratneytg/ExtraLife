@@ -128,7 +128,7 @@ fun SettingsScreen(vm: MainViewModel, onPair: () -> Unit, onActivity: () -> Unit
                     HourSlider(stringResource(R.string.set_window_end), s.windowEndHour) { h -> vm.updateSettings { it.copy(windowEndHour = h) } }
                 }
                 Row(Modifier.padding(16.dp)) {
-                    Button(onClick = { vm.scanNowInApp() }) { Text(stringResource(R.string.scan_now)) }
+                    Button(onClick = { vm.scanNowInApp(userRequested = true) }) { Text(stringResource(R.string.scan_now)) }
                 }
                 // ---- Borrado ----
                 SectionTitle(stringResource(R.string.set_delete))

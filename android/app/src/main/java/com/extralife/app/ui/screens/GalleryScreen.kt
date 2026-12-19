@@ -139,7 +139,7 @@ fun GalleryScreen(
                             Text(stringResource(R.string.archive_selected))
                         }
                     } else {
-                        IconButton(onClick = { vm.scanNowInApp() }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.scan_now)) }
+                        IconButton(onClick = { vm.scanNowInApp(userRequested = true) }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.scan_now)) }
                         IconButton(onClick = onActivity) { Icon(Icons.AutoMirrored.Outlined.ListAlt, stringResource(R.string.activity)) }
                     }
                 },
@@ -185,7 +185,7 @@ fun GalleryScreen(
                                     }
                                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                         Text(stringResource(R.string.free_space), style = MaterialTheme.typography.titleMedium)
-                                        Text(stringResource(R.string.ready_to_free, verified?.count ?: 0, bytes(verified?.bytes ?: 0)),
+                                        Text(androidx.compose.ui.res.pluralStringResource(R.plurals.ready_to_free, verified?.count ?: 0, verified?.count ?: 0, bytes(verified?.bytes ?: 0)),
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     GradientButton(stringResource(R.string.free_short), onFree)

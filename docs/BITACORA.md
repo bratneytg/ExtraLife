@@ -9,7 +9,10 @@
 - **Fallo encontrado y corregido**: el trabajo de transferencia iniciado por el usuario nunca arrancaba con Tailscale activo. El `NetworkRequest` por defecto exige `NOT_VPN` (y `NOT_BANDWIDTH_CONSTRAINED`), y la red del móvil con Tailscale es una VPN. Ahora se aceptan VPN, un trabajo con otra condición de red se reemplaza, y al abrir la app se reanudan las colas pendientes.
 - Vinculación: se guarda con `commit()` (síncrono) y se registra cualquier error al leerla. Hubo una pérdida aparente de la vinculación durante las pruebas con toques simulados; tras reiniciar la app la vinculación carga bien y no se ha vuelto a reproducir.
 - `install-windows.ps1` guardado con BOM UTF-8 (acentos correctos en PowerShell 5.1).
-- Sin probar aún: «Liberar espacio» (papelera de Android con confirmación), descargar o restaurar un original y una migración grande.
+- **Liberar espacio** (hecho por el usuario, con la confirmación de Android): las 3 fotos fueron a la papelera; la galería las sigue mostrando como copia ligera con la marca del PC; «5,3 MB liberados».
+- **Restaurar a la galería** de `PXL_20261218_193304214.jpg` con la app en segundo plano: volvió en ~8 s a `DCIM/Camera/` con el mismo nombre, el **mismo SHA-256** (`e128535e…`) y la fecha de modificación original (18 dic 20:33:13). No se duplica en la galería y vuelve al estado «verificada» (se puede liberar de nuevo). Notificación «Restauración completada».
+- Pulido: plurales correctos («1 archivo», «1 foto») en tarjeta y notificaciones. El aviso «Galería: N elementos» ya solo aparece si hay elementos nuevos o si el escaneo lo pide el usuario.
+- Pendiente: una migración grande (necesita espacio en el PC) y la recuperación tras desastre (reinstalar y adoptar el dispositivo).
 
 ## 2026-12-19 — Prueba en el Pixel 8 Pro (release)
 - Instalada `app-release.apk` (R8). Arranca sin errores; galería con 25 518 elementos; visor y deslizar entre fotos correctos.
