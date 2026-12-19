@@ -29,6 +29,7 @@ class AppGraph(app: Application) {
     val scanner = MediaScanner(app, db.media())
     val engine = ArchiveEngine(db.media(), db.activity(), api, io, settings)
     val restorer = Restorer(app, api, db.media(), db.activity(), io)
+    val editIo = com.extralife.app.edit.EditIo(app, io, restorer)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }
 

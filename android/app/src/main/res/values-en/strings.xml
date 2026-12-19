@@ -79,4 +79,10 @@
     <string name="mode_dark">Dark</string>
     <string name="folder_camera">Camera</string>
     <string name="set_mobile">Mobile data</string>
+    <string name="edit">Edit</string>
+    <string name="version_original">Original</string>
+    <string name="version_reduced">Reduced</string>
+    <string name="info_original">Original</string>
+    <string name="info_on_pc">on the PC</string>
+    <string name="info_reduced">Reduced copy</string>
 </resources>

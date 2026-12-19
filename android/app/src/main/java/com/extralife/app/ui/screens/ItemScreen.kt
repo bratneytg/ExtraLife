@@ -18,6 +18,8 @@ import com.extralife.app.ui.theme.Motion
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -43,6 +45,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,7 +82,7 @@ import java.io.File
 /** Visor a pantalla completa: deslizar entre fotos, pellizcar o doble toque para ampliar, tocar para ocultar controles. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect: () -> Unit) {
+fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect: () -> Unit, onEdit: (Long) -> Unit = {}) {
     val items by vm.items.collectAsStateWithLifecycle()
     val pairing by vm.pairing.collectAsStateWithLifecycle()
     if (items.isEmpty()) return
@@ -88,21 +91,32 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
     var chrome by remember { mutableStateOf(true) }
     var showInfo by remember { mutableStateOf(false) }
     val originals = remember { mutableStateMapOf<Long, File>() }
+    // Versión mostrada por foto: true = copia reducida, false = original
+    val reducedChoice = remember { mutableStateMapOf<Long, Boolean>() }
+    fun showsReduced(it: MediaItem) = reducedChoice[it.id] ?: (it.uri == null && originals[it.id] == null)
+    fun hasReduced(it: MediaItem) = it.thumbPath?.let { p -> File(p).exists() } == true
+    fun modelFor(it: MediaItem): Any? =
+        if (showsReduced(it) && hasReduced(it)) File(it.thumbPath!!) else originals[it.id] ?: it.uri ?: it.thumbPath?.let(::File)
+    var playing by remember { mutableStateOf<Long?>(null) }
+    fun play(it: MediaItem) {
+        if (it.uri != null || originals[it.id] != null) playing = it.id
+        else if (it.remoteAssetId != null && it.sha256 != null) vm.downloadOriginal(it) { f -> originals[it.id] = f; playing = it.id }
+    }
     val ctx = LocalContext.current
     val current = items.getOrNull(pager.currentPage) ?: return
     var dismiss by remember { mutableFloatStateOf(0f) } // 0..1 mientras se arrastra hacia abajo para cerrar
 
     Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 1f - dismiss * .85f)) }) {
+        androidx.compose.runtime.LaunchedEffect(pager.currentPage) { playing = null }
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id }, beyondViewportPageCount = 1) { page ->
             val item = items[page]
-            ZoomableMedia(item, originals[item.id], onTap = { chrome = !chrome },
-                onDrag = { dismiss = it }, onDismiss = onBack,
-                onPlay = {
-                    item.uri?.let { u ->
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).setDataAndType(Uri.parse(u), item.mimeType ?: "video/*")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                    }
-                })
+            if (item.mediaType == "video" && playing == item.id && page == pager.currentPage) {
+                // Reproductor integrado: el vídeo se ve sin salir de la app
+                VideoPlayer(originals[item.id]?.let { Uri.fromFile(it) } ?: Uri.parse(item.uri!!), onControls = { chrome = it })
+            } else {
+                ZoomableMedia(item, modelFor(item), onTap = { chrome = !chrome },
+                    onDrag = { dismiss = it }, onDismiss = onBack, onPlay = { play(item) })
+            }
         }
         AnimatedVisibility(chrome && dismiss == 0f, Modifier.align(Alignment.TopCenter),
             enter = fadeIn(tween(Motion.DURATION)) + slideInVertically(tween(Motion.DURATION, easing = Motion.EmphasizedDecelerate)) { -it },
@@ -118,7 +132,14 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                     Text(dateText(current.dateTaken), color = Color.White, style = MaterialTheme.typography.titleSmall)
                     Text(current.displayName, color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
-                StateBadge(current.state, Modifier.padding(end = 12.dp))
+                if (current.mediaType == "image" && hasReduced(current) && (current.uri != null || current.remoteAssetId != null)) {
+                    VersionToggle(reduced = showsReduced(current) ) { wantReduced ->
+                        if (!wantReduced && current.uri == null && originals[current.id] == null) {
+                            vm.downloadOriginal(current) { f -> originals[current.id] = f; reducedChoice[current.id] = false }
+                        } else reducedChoice[current.id] = wantReduced
+                    }
+                }
+                StateBadge(current.state, Modifier.padding(start = 8.dp, end = 12.dp))
             }
         }
         AnimatedVisibility(chrome && dismiss == 0f, Modifier.align(Alignment.BottomCenter),
@@ -140,6 +161,9 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                     }, null))
                 }
                 ViewerAction(Icons.Outlined.Info, stringResource(R.string.info)) { showInfo = true }
+                if (current.mediaType == "image" && (current.uri != null || current.remoteAssetId != null)) {
+                    ViewerAction(Icons.Outlined.Tune, stringResource(R.string.edit)) { onEdit(current.id) }
+                }
                 if (current.remoteAssetId != null && current.uri == null) {
                     ViewerAction(Icons.Outlined.Download, stringResource(R.string.download_original)) {
                         vm.downloadOriginal(current) { f -> originals[current.id] = f }
@@ -156,8 +180,19 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                 Text(stateLabel(current.state), style = MaterialTheme.typography.titleMedium)
                 Info(stringResource(R.string.info_folder), current.relativePath)
                 Info(stringResource(R.string.info_taken), dateText(current.dateTaken))
-                Info(stringResource(R.string.info_size), bytes(current.size))
-                if ((current.width ?: 0) > 0) Info(stringResource(R.string.info_resolution), "${current.width} × ${current.height}")
+                // Original y copia reducida: tamaño y resolución de cada una
+                val origRes = if ((current.width ?: 0) > 0) " · ${current.width} × ${current.height}" else ""
+                Info(stringResource(R.string.info_original), bytes(current.size) + origRes +
+                        if (current.uri == null) " · " + stringResource(R.string.info_on_pc) else "")
+                val thumb = current.thumbPath?.let(::File)?.takeIf { it.exists() }
+                if (thumb != null) {
+                    val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeFile(thumb.path, o)
+                    val pct = if (current.size > 0) " · ${(thumb.length() * 100 / current.size).coerceAtLeast(1)} %" else ""
+                    Info(stringResource(R.string.info_reduced), bytes(thumb.length()) + " · ${o.outWidth} × ${o.outHeight}" + pct)
+                } else {
+                    Info(stringResource(R.string.info_reduced), stringResource(R.string.info_no_reduced))
+                }
                 current.archivedAt?.let { Info(stringResource(R.string.info_archived), dateText(it)) }
                 current.sha256?.let { Info("SHA-256", it.take(16) + "…") }
                 current.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -180,13 +215,12 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
  */
 @Composable
 private fun ZoomableMedia(
-    item: MediaItem, original: File?, onTap: () -> Unit, onDrag: (Float) -> Unit, onDismiss: () -> Unit, onPlay: () -> Unit,
+    item: MediaItem, model: Any?, onTap: () -> Unit, onDrag: (Float) -> Unit, onDismiss: () -> Unit, onPlay: () -> Unit,
 ) {
     val scale = remember(item.id) { Animatable(1f) }
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
     val dragY = remember(item.id) { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val model: Any? = original ?: item.uri ?: item.thumbPath?.let(::File)
     Box(
         Modifier.fillMaxSize()
             .pointerInput(item.id) {
@@ -288,3 +322,48 @@ fun stateLabel(s: ItemState): String = stringResource(
         ItemState.RESTORING -> R.string.state_restoring
     }
 )
+
+
+/** Conmutador «Original / Reducida» del visor. */
+@Composable
+private fun VersionToggle(reduced: Boolean, onSelect: (Boolean) -> Unit) {
+    Row(
+        Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = .18f)).padding(2.dp),
+    ) {
+        listOf(false to R.string.version_original, true to R.string.version_reduced).forEach { (r, label) ->
+            val sel = r == reduced
+            Text(stringResource(label),
+                Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(if (sel) Color.White else Color.Transparent)
+                    .clickable { onSelect(r) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                color = if (sel) Color.Black else Color.White, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+/** Reproductor de vídeo integrado (Media3/ExoPlayer, código abierto) con controles estándar. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun VideoPlayer(uri: Uri, onControls: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
+    val player = remember(uri) {
+        androidx.media3.exoplayer.ExoPlayer.Builder(ctx).build().apply {
+            setMediaItem(androidx.media3.common.MediaItem.fromUri(uri))
+            prepare()
+            playWhenReady = true
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(player) { onDispose { player.release() } }
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = { c ->
+            androidx.media3.ui.PlayerView(c).apply {
+                this.player = player
+                setShowNextButton(false); setShowPreviousButton(false)
+                controllerShowTimeoutMs = 2500
+                setControllerVisibilityListener(androidx.media3.ui.PlayerView.ControllerVisibilityListener { v -> onControls(v == android.view.View.VISIBLE) })
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    )
+}

@@ -188,13 +188,16 @@ fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
                         PairScreen(vm, onDone = { nav.navigate("gallery") { popUpTo("gallery") { inclusive = true } } },
                             onSkip = { nav.popBackStack() })
                     }
+                    composable("edit/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                        com.extralife.app.edit.EditorScreen(vm, entry.arguments!!.getLong("id"), onClose = { nav.popBackStack() })
+                    }
                     composable(
                         "view/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType }),
                         enterTransition = { fadeIn(tween(Motion.DURATION)) }, popExitTransition = { fadeOut(tween(Motion.DURATION)) },
                     ) { entry ->
                         CompositionLocalProvider(LocalNavScope provides this) {
                             ViewerScreen(vm, entry.arguments!!.getLong("id"), onBack = { nav.popBackStack() },
-                                onConnect = { nav.navigate("pair") })
+                                onConnect = { nav.navigate("pair") }, onEdit = { id -> nav.navigate("edit/$id") })
                         }
                     }
                 }

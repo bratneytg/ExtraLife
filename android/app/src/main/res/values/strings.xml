@@ -253,4 +253,42 @@
     <string name="set_mobile_manual_desc">Permite transferir con datos móviles cuando no hay Wi-Fi (puede consumir mucho de tu tarifa)</string>
     <string name="set_mobile_auto">En el archivado automático</string>
     <string name="set_mobile_auto_desc">Si está desactivado, el automático espera a tener Wi-Fi</string>
+    <!-- Visor y editor -->
+    <string name="edit">Editar</string>
+    <string name="version_original">Original</string>
+    <string name="version_reduced">Reducida</string>
+    <string name="info_original">Original</string>
+    <string name="info_on_pc">en el PC</string>
+    <string name="info_reduced">Copia reducida</string>
+    <string name="info_no_reduced">todavía no se ha creado (se crea al archivar)</string>
+    <!-- Editor -->
+    <string name="ed_tab_adjust">Ajustar</string>
+    <string name="ed_tab_filters">Filtros</string>
+    <string name="ed_tab_crop">Recortar</string>
+    <string name="ed_auto">Auto</string>
+    <string name="ed_reset">Restablecer</string>
+    <string name="ed_compare">Mantén pulsado para comparar</string>
+    <string name="ed_saved">Copia editada guardada en la galería</string>
+    <string name="ed_exposure">Exposición</string>
+    <string name="ed_brightness">Brillo</string>
+    <string name="ed_contrast">Contraste</string>
+    <string name="ed_highlights">Luces</string>
+    <string name="ed_shadows">Sombras</string>
+    <string name="ed_saturation">Saturación</string>
+    <string name="ed_vibrance">Intensidad</string>
+    <string name="ed_warmth">Calidez</string>
+    <string name="ed_tint">Tinte</string>
+    <string name="ed_sharpness">Nitidez</string>
+    <string name="ed_vignette">Viñeta</string>
+    <string name="ed_fade">Mate</string>
+    <string name="ed_rotate">Girar</string>
+    <string name="ed_flip">Voltear</string>
+    <string name="ed_straighten">Enderezar</string>
+    <string name="ed_free">Libre</string>
+    <string name="ed_original">Original</string>
+    <string name="ed_square">Cuadrado</string>
+    <string name="ed_4_3">4:3</string>
+    <string name="ed_3_2">3:2</string>
+    <string name="ed_16_9">16:9</string>
+    <string name="ed_9_16">9:16</string>
 </resources>

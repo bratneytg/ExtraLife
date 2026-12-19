@@ -200,7 +200,7 @@ class Restorer(
      * Android 11+ solo deja escribir en carpetas estándar (DCIM, Pictures, Movies…).
      * Para rutas como Android/media/com.whatsapp/… se usa Pictures/&lt;álbum&gt; como alternativa más cercana.
      */
-    private fun writableRelativePath(original: String, isVideo: Boolean, bucket: String?): Pair<String, Boolean> {
+    fun writableRelativePath(original: String, isVideo: Boolean, bucket: String?): Pair<String, Boolean> {
         val allowed = if (isVideo) listOf(Environment.DIRECTORY_DCIM, Environment.DIRECTORY_MOVIES, Environment.DIRECTORY_PICTURES)
         else listOf(Environment.DIRECTORY_DCIM, Environment.DIRECTORY_PICTURES)
         val top = original.trimStart('/').substringBefore('/')
