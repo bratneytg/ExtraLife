@@ -1,5 +1,30 @@
 # Bitácora de desarrollo
 
+## 2026-12-19 — App como galería normal y transferencias en segundo plano (rama `feature/galeria-y-segundo-plano`)
+
+### Petición
+1. Al abrir, la app debe ser una galería normal, no una configuración de copias.
+2. Tras dar acceso a las fotos, sugerir conectar «la nube» (el PC): ahora, más tarde o no.
+3. Las migraciones no deben cortarse: trabajo fiable en segundo plano.
+
+### Cambios
+- **Arranque**: la única pantalla previa pide el acceso a fotos y vídeos (y notificaciones). La galería es la pantalla inicial aunque no haya PC vinculado; antes se abría la pantalla de vincular.
+- **Sugerencia del PC**: una hoja inferior con «Conectar ahora», «Más tarde» (no vuelve a aparecer en 3 días) y «No, gracias» (no vuelve a aparecer; se puede conectar desde Ajustes o con el botón discreto de la galería). Las decisiones se guardan en DataStore (`pcPromptNever`, `pcPromptLaterUntil`).
+- **Permisos bajo demanda**: «Ubicación de fotos» y notificaciones se piden al conectar el PC, no al abrir la app. Archivar muestra un aviso si falta el permiso.
+- **Visor a pantalla completa**: deslizar entre fotos, pellizcar o doble toque para ampliar, tocar para ocultar los controles, compartir, info, descargar original y restaurar. Los vídeos se abren con el reproductor del sistema.
+- **La galería muestra siempre fotos y vídeos**. El ajuste «Incluir vídeos» solo afecta a lo que se archiva.
+- **Transferencias en segundo plano**:
+  - Android 14+ (el Pixel 8 Pro): las migraciones que inicia el usuario son **trabajos de transferencia iniciados por el usuario** (`JobInfo.setUserInitiated`, permiso `RUN_USER_INITIATED_JOBS`). Es el mecanismo oficial de Android para transferencias largas. No tiene el límite de 6 h de `dataSync` ni lo detiene el ahorro de batería. Lleva notificación visible con progreso y botón «Detener», se reprograma solo si se pierde la red y persiste tras un reinicio (`setPersisted`).
+  - Automático y Android 11–13: WorkManager con servicio en primer plano `dataSync`, como antes.
+  - `TransferRunner` común: mantiene la CPU (`PARTIAL_WAKE_LOCK`) y la Wi-Fi (`WifiLock`) despiertas durante la transferencia.
+  - **La restauración también va en segundo plano**: nuevo estado `RESTORING` en una cola persistente. Antes se hacía en el `ViewModel` y se cortaba al cerrar la app.
+  - Opción para pedir «sin restricciones de batería» (Ajustes → Funcionamiento en segundo plano, y aviso en Archivar).
+- Todo es reanudable: subida desde los bytes confirmados por el PC y descarga con `Range` desde el `.part`.
+
+### Verificado / pendiente
+- Compila y pasan las pruebas unitarias.
+- ❌ **No probado en el dispositivo**: el Pixel se desconectó del USB y el emulador local no arranca (WHPX falla en este Windows). Hay que probarlo en el móvil.
+
 ## 2026-12-19 — Fase 1 (MVP) y base de las fases 2–5
 
 ### Entorno detectado en el PC

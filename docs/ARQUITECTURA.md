@@ -159,6 +159,16 @@ El panel de administración (`/admin/api/**`) **solo** responde por el conector 
 8. **Liberar espacio**: solo los elementos `VERIFIED` → `MediaStore.createTrashRequest` (papelera, 30 días) o `createDeleteRequest`. El sistema pide **confirmación al usuario**. Pasan a `FREED`.
 9. **Descargar original / restaurar**: se comprueba el espacio libre del móvil y se descarga con `Range` a un archivo temporal. Se verifica el SHA-256. Después se inserta en MediaStore con el mismo `RELATIVE_PATH`, `DISPLAY_NAME` y `DATE_TAKEN`, usando `IS_PENDING` hasta terminar.
 
+### Ejecución en segundo plano
+
+| Situación | Mecanismo | Por qué |
+|---|---|---|
+| Archivar o restaurar iniciado por el usuario, Android 14+ | Trabajo de transferencia iniciado por el usuario (`JobScheduler`, `setUserInitiated(true)`) | Diseñado para transferencias largas: sin límite de 6 h, no lo para el ahorro de batería, se reanuda con la red y persiste tras reinicio |
+| Escaneo y archivado automático; Android 11–13 | WorkManager con servicio en primer plano `dataSync` | Respeta las condiciones (Wi-Fi, carga, franja) |
+| Durante cualquier transferencia | `PARTIAL_WAKE_LOCK` + `WifiLock` | La pantalla apagada no duerme la CPU ni la radio Wi-Fi |
+
+Las colas viven en Room (`QUEUED`/`UPLOADING`/`RESTORING`), así que sobreviven a cierres de la app y reinicios.
+
 ### Limitaciones de Android al restaurar (dichas explícitamente)
 
 | Campo | ¿Se restaura? | Detalle |

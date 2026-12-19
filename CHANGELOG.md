@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 — 2026-12-19
+### App Android
+- Se abre como una galería normal (fotos y vídeos), con visor a pantalla completa (deslizar, zoom, compartir, info)
+- Sugerencia de conectar el PC tras dar acceso a las fotos: ahora, más tarde o no
+- Permisos de ubicación de fotos y notificaciones solo al conectar el PC
+- Transferencias en segundo plano robustas: trabajos de transferencia iniciados por el usuario (Android 14+), wake/Wi-Fi locks, reanudación automática, botón «Detener», persistencia tras reinicio
+- La restauración también funciona en segundo plano (cola persistente)
+- Opción «sin restricciones de batería»
+
 ## 0.1.0 — 2026-12-19
 ### Servidor de PC
 - API `/api/v1` con OpenAPI: ping, emparejamiento, info, preflight, subidas por trozos (inicio/reanudación, trozos con hash, completar con SHA-256), índice, carpetas, consulta por hash, descarga con Range, manifiesto, miniatura y recuperación (dispositivos, adoptar)

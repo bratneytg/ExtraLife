@@ -13,8 +13,8 @@
     <string name="all">All</string>
     <string name="yes">yes</string>
     <string name="no">no</string>
-    <string name="welcome_title">Your photos, safe on your PC</string>
-    <string name="welcome_text">ExtraLife sends your photos to your computer without any cloud, keeps a light copy here and frees space only after the PC confirms the original arrived intact.</string>
+    <string name="welcome_title">Your photos</string>
+    <string name="welcome_text">To show your gallery, ExtraLife needs access to your photos and videos. Nothing leaves the phone until you connect your PC.</string>
     <string name="grant_gallery">Allow gallery access</string>
     <string name="grant_location">Allow photo location</string>
     <string name="continue_anyway">Continue for now</string>
@@ -39,4 +39,13 @@
     <string name="settings_advanced">Advanced</string>
     <string name="test_connection">Test connection</string>
     <string name="restore_start">Restore</string>
+    <string name="photos_title">Photos</string>
+    <string name="connect_title">Connect your personal cloud</string>
+    <string name="connect_now">Connect now</string>
+    <string name="connect_later">Later</string>
+    <string name="connect_never">No, thanks</string>
+    <string name="connect_chip">Connect my PC</string>
+    <string name="stop">Stop</string>
+    <string name="share">Share</string>
+    <string name="info">Info</string>
 </resources>

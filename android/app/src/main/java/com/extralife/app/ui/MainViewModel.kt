@@ -23,6 +23,7 @@ import com.extralife.app.net.PreflightResponse
 import com.extralife.app.net.QrPayload
 import com.extralife.app.net.ServerInfo
 import com.extralife.app.sync.Restorer
+import com.extralife.app.sync.Transfers
 import com.extralife.app.sync.WorkScheduler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -69,6 +71,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
     val settings: StateFlow<AppSettings> = g.settings.flow.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    /** true cuando los ajustes reales ya se han leído (evita mostrar la sugerencia del PC con valores por defecto). */
+    val settingsLoaded: StateFlow<Boolean> = g.settings.flow.map { true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val _pairing = MutableStateFlow(g.pairing.load())
     val pairing: StateFlow<Pairing?> = _pairing.asStateFlow()
 
@@ -97,7 +101,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- Escaneo y servidor ----------------
 
     fun scanNowInApp() = launchBusy("Escaneando la galería…") {
-        val r = g.scanner.scan(settings.value.includeVideos)
+        val r = g.scanner.scan(includeVideos = true)
         _ui.update { it.copy(message = "Galería: ${r.total} elementos (${r.added} nuevos)") }
         WorkScheduler.scanNow(getApplication())
     }
@@ -147,7 +151,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun buildPreview(selection: Selection) = launchBusy("Calculando…") {
         val s = settings.value
-        if (selection !is Selection.Manual) g.scanner.scan(s.includeVideos)
+        if (selection !is Selection.Manual) g.scanner.scan(includeVideos = true)
         val chosen = ArchiveRules.select(dao.all(), selection, s)
         val bytes = chosen.sumOf { it.size }
         var server: PreflightResponse? = null
@@ -171,11 +175,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val p = _ui.value.preview ?: return@launch
         if (!p.allowed) return@launch
         dao.queue(p.items.map { it.id })
-        WorkScheduler.upload(getApplication(), settings.value, userInitiated = true)
+        Transfers.start(getApplication(), userInitiated = true)
         _ui.update { it.copy(preview = null, message = "Archivando ${p.items.size} elementos en segundo plano") }
     }
 
-    fun cancelPending() = viewModelScope.launch { dao.cancelPending() }
+    fun cancelPending() = Transfers.cancel(getApplication())
 
     // ---------------- Liberar espacio ----------------
 
@@ -207,12 +211,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         onReady(f)
     }
 
+    /** Restaurar a la galería: se encola y se procesa en segundo plano (no se corta si cierras la app). */
     fun restoreOne(item: MediaItem) = launchBusy("Restaurando a la galería…") {
-        val r = g.restorer.restore(item)
-        _ui.update {
-            it.copy(message = if (r.folderChanged) "Restaurada en ${r.relativePath} (Android no permite la carpeta original)"
-            else "Restaurada en ${r.relativePath}")
-        }
+        g.restorer.requireSpace(item.size * 2)
+        dao.queueRestore(listOf(item.id))
+        Transfers.start(getApplication(), userInitiated = true)
+        _ui.update { it.copy(message = "Restaurando en segundo plano: ${item.displayName}") }
     }
 
     // ---------------- Recuperación tras desastre ----------------
@@ -263,21 +267,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val plan = _ui.value.restorePlan ?: return@launch
         if (!plan.allowed) return@launch
         _ui.update { it.copy(restorePlan = null) }
-        var ok = 0
-        var fail = 0
-        for ((i, item) in plan.items.withIndex()) {
-            _ui.update { it.copy(restoreProgress = "Restaurando ${i + 1} de ${plan.items.size}: ${item.displayName}") }
-            try {
-                g.restorer.restore(item); ok++
-            } catch (e: Restorer.NoSpaceException) {
-                _ui.update { it.copy(message = e.message) }; break
-            } catch (e: Exception) {
-                fail++
-                g.engine.log("ERROR", "Restaurar ${item.displayName}: ${e.message}")
-            }
-        }
-        _ui.update { it.copy(restoreProgress = null, message = "Restauradas $ok fotos" + if (fail > 0) " ($fail con error)" else "") }
+        for (item in plan.items) dao.update(item)
+        dao.queueRestore(plan.items.map { it.id })
+        Transfers.start(getApplication(), userInitiated = true)
+        g.engine.log("RESTORE", "${plan.items.size} fotos en cola para restaurar (${Restorer.human(plan.bytes)})")
+        _ui.update { it.copy(message = "Restaurando ${plan.items.size} fotos en segundo plano. Puedes cerrar la app.") }
     }
+
+    fun cancelTransfers() = Transfers.cancel(getApplication())
+
+    // ---------------- Sugerencia de conectar el PC ----------------
+
+    fun pcPromptLater() = updateSettings { it.copy(pcPromptLaterUntil = System.currentTimeMillis() + 3L * 86_400_000) }
+    fun pcPromptNever() = updateSettings { it.copy(pcPromptNever = true) }
+
+    fun backgroundUnrestricted() = Transfers.isIgnoringBatteryOptimizations(getApplication())
 
     /** Miniaturas de elementos que solo están en el PC (tras recuperar). */
     fun fetchRemoteThumbs() = viewModelScope.launch {

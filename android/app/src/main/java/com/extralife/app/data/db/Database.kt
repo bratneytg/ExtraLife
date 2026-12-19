@@ -21,8 +21,9 @@ import kotlinx.coroutines.flow.Flow
  * LOCAL → solo en el móvil · QUEUED → pendiente de subir · UPLOADING
  * VERIFIED → el PC confirmó el SHA-256 (se puede liberar) · FREED → original borrado del móvil
  * REMOTE_ONLY → existe en el PC pero no en el móvil (recuperación) · FAILED
+ * RESTORING → en cola para restaurar a la galería (se procesa en segundo plano)
  */
-enum class ItemState { LOCAL, QUEUED, UPLOADING, VERIFIED, FREED, REMOTE_ONLY, FAILED }
+enum class ItemState { LOCAL, QUEUED, UPLOADING, VERIFIED, FREED, REMOTE_ONLY, FAILED, RESTORING }
 
 @Entity(
     tableName = "media_item",
@@ -121,6 +122,19 @@ interface MediaDao {
 
     @Query("UPDATE media_item SET state = 'LOCAL' WHERE state IN ('QUEUED','UPLOADING','FAILED')")
     suspend fun cancelPending()
+
+    /** Cancela restauraciones pendientes devolviéndolas a su estado anterior. */
+    @Query("UPDATE media_item SET state = CASE WHEN archivedAt IS NULL THEN 'REMOTE_ONLY' ELSE 'FREED' END WHERE state = 'RESTORING'")
+    suspend fun cancelRestores()
+
+    @Query("SELECT COUNT(*) FROM media_item WHERE state IN ('QUEUED','UPLOADING','RESTORING')")
+    suspend fun pendingTransfers(): Int
+
+    @Query("SELECT COALESCE(SUM(size),0) FROM media_item WHERE state IN ('QUEUED','UPLOADING','RESTORING')")
+    suspend fun pendingTransferBytes(): Long
+
+    @Query("UPDATE media_item SET state = 'RESTORING', lastError = NULL WHERE id IN (:ids) AND state IN ('FREED','REMOTE_ONLY')")
+    suspend fun queueRestore(ids: List<Long>)
 
     @Query("DELETE FROM media_item WHERE id IN (:ids)")
     suspend fun delete(ids: List<Long>)

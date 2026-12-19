@@ -81,7 +81,7 @@ class ScanWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val g = (applicationContext as ExtraLifeApp).graph
         val s = g.settings.current()
         val auto = inputData.getBoolean(KEY_AUTO, false)
-        val scan = runCatching { g.scanner.scan(s.includeVideos) }.getOrElse {
+        val scan = runCatching { g.scanner.scan(includeVideos = true) }.getOrElse {
             g.engine.log("SCAN", "Error al escanear: ${it.message}")
             return Result.retry()
         }
@@ -127,35 +127,19 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
         runCatching { setForeground(foreground(applicationContext.getString(R.string.uploading_prepare), 0, 0)) }
         val outcome = try {
-            g.engine.runQueue(
+            TransferRunner(applicationContext).run(
                 shouldContinue = {
                     val now = g.settings.current()
                     if (!user && !ArchiveRules.inWindow(now, LocalTime.now().hour)) "Fin de la franja horaria" else null
                 },
-                onProgress = { p ->
-                    runCatching {
-                        setForeground(
-                            foreground(
-                                applicationContext.getString(R.string.uploading_progress, p.done, p.total, Restorer.human(p.bytesSent), Restorer.human(p.bytesTotal)),
-                                p.bytesSent, p.bytesTotal
-                            )
-                        )
-                    }
-                }
+                progress = { text, done, total -> runCatching { setForeground(foreground(text, done, total)) } },
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             g.engine.log("UPLOAD", "Error: ${e.message}")
             Notifications.post(applicationContext, Notifications.ID_ERROR, applicationContext.getString(R.string.notif_error_title), e.message ?: "")
             return Result.retry()
-        }
-        val ready = g.db.media().byState(ItemState.VERIFIED).filter { it.mediaStoreId != null }
-        if (outcome.verified > 0 && ready.isNotEmpty()) {
-            Notifications.post(
-                applicationContext, Notifications.ID_READY,
-                applicationContext.getString(R.string.notif_ready_title),
-                applicationContext.getString(R.string.notif_ready_text, ready.size, Restorer.human(ready.sumOf { it.size })),
-                route = "free"
-            )
         }
         outcome.stoppedReason?.let { reason ->
             Notifications.post(applicationContext, Notifications.ID_ERROR, applicationContext.getString(R.string.notif_stopped_title), reason)

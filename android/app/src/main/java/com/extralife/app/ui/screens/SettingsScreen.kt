@@ -137,6 +137,19 @@ fun SettingsScreen(vm: MainViewModel, onPair: () -> Unit, onActivity: () -> Unit
                     FilterChip(s.deleteMode == DeleteMode.DELETE, { vm.updateSettings { it.copy(deleteMode = DeleteMode.DELETE) } },
                         label = { Text(stringResource(R.string.delete_permanent)) })
                 }
+                // ---- Segundo plano ----
+                SectionTitle(stringResource(R.string.set_background))
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                var unrestricted by remember { mutableStateOf(vm.backgroundUnrestricted()) }
+                androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                    unrestricted = vm.backgroundUnrestricted(); onPauseOrDispose { }
+                }
+                Text(stringResource(if (unrestricted) R.string.background_ok else R.string.background_why),
+                    Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
+                if (!unrestricted) {
+                    OutlinedButton(onClick = { runCatching { ctx.startActivity(com.extralife.app.sync.Transfers.batteryExemptionIntent(ctx)) } },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { Text(stringResource(R.string.background_allow)) }
+                }
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onActivity) { Text(stringResource(R.string.activity)) }
                     OutlinedButton(onClick = onPermissions) { Text(stringResource(R.string.permissions)) }

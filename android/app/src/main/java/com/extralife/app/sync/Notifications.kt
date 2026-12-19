@@ -44,6 +44,10 @@ object Notifications {
             .setOngoing(true)
             .setProgress(1000, if (total > 0) (done * 1000 / total).toInt() else 0, total <= 0)
             .setContentIntent(openApp(context))
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .addAction(0, context.getString(R.string.stop), PendingIntent.getBroadcast(
+                context, 7, Intent(context, CancelTransferReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
             .build()
 
     fun post(context: Context, id: Int, title: String, text: String, route: String = "gallery") {

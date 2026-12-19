@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -70,6 +71,7 @@ fun StateBadge(state: ItemState, modifier: Modifier = Modifier) {
     val icon = when (state) {
         ItemState.VERIFIED, ItemState.FREED -> Icons.Filled.CloudDone
         ItemState.QUEUED, ItemState.UPLOADING -> Icons.Filled.CloudUpload
+        ItemState.RESTORING -> Icons.Filled.CloudDownload
         ItemState.REMOTE_ONLY -> Icons.Filled.CloudQueue
         ItemState.FAILED -> Icons.Filled.ErrorOutline
         ItemState.LOCAL -> null

@@ -1,5 +1,7 @@
 package com.extralife.app.ui
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -39,13 +41,14 @@ import androidx.navigation.navArgument
 import com.extralife.app.R
 import com.extralife.app.ui.screens.ActivityScreen
 import com.extralife.app.ui.screens.ArchiveScreen
+import com.extralife.app.ui.screens.ConnectPcSheet
 import com.extralife.app.ui.screens.FreeSpaceScreen
 import com.extralife.app.ui.screens.GalleryScreen
-import com.extralife.app.ui.screens.ItemScreen
 import com.extralife.app.ui.screens.OnboardingScreen
 import com.extralife.app.ui.screens.PairScreen
 import com.extralife.app.ui.screens.RecoveryScreen
 import com.extralife.app.ui.screens.SettingsScreen
+import com.extralife.app.ui.screens.ViewerScreen
 
 private data class Tab(val route: String, val label: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
@@ -56,51 +59,52 @@ private val tabs = listOf(
     Tab("settings", R.string.tab_settings, Icons.Outlined.Settings),
 )
 
+/**
+ * La app se abre como una galería normal. Solo pide acceso a las fotos; la conexión con el PC («tu nube»)
+ * se sugiere después, con opción de hacerlo ahora, más tarde o nunca.
+ */
 @Composable
 fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
     val vm: MainViewModel = viewModel()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val pairing by vm.pairing.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     var access by remember { mutableStateOf(Permissions.mediaAccess(ctx)) }
-    var location by remember { mutableStateOf(Permissions.hasLocation(ctx)) }
-    var skippedOnboarding by remember { mutableStateOf(false) }
+    var promptDismissedThisSession by remember { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         access = Permissions.mediaAccess(ctx)
-        location = Permissions.hasLocation(ctx)
         if (access != MediaAccess.NONE) vm.scanNowInApp()
         vm.refreshServer()
         onPauseOrDispose { }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         access = Permissions.mediaAccess(ctx)
-        location = Permissions.hasLocation(ctx)
         if (access != MediaAccess.NONE) vm.scanNowInApp()
     }
 
     LaunchedEffect(ui.message) {
         ui.message?.let { snackbar.showSnackbar(it); vm.toast(null) }
     }
-    LaunchedEffect(externalRoute) {
-        externalRoute?.let { nav.navigate(it) { launchSingleTop = true }; onExternalRouteHandled() }
+    LaunchedEffect(externalRoute, access) {
+        if (access != MediaAccess.NONE) externalRoute?.let { nav.navigate(it) { launchSingleTop = true }; onExternalRouteHandled() }
     }
     LaunchedEffect(ui.route) {
         if (ui.route == "recovery_check") {
-            nav.navigate("recovery") { popUpTo(nav.graph.id) { inclusive = true } }
+            nav.navigate("recovery") { popUpTo("gallery") }
             vm.consumeRoute()
         }
     }
 
-    val needOnboarding = !skippedOnboarding && (access == MediaAccess.NONE || !location)
-    if (needOnboarding) {
-        OnboardingScreen(
-            access = access, location = location,
-            onRequest = { permissionLauncher.launch(it) },
-            onContinue = { skippedOnboarding = true },
-        )
+    // 1) Única pantalla previa: el acceso a las fotos (como cualquier galería).
+    if (access == MediaAccess.NONE) {
+        OnboardingScreen(onRequest = {
+            val extra = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
+            permissionLauncher.launch(Permissions.mediaRequest() + extra)
+        })
         return
     }
 
@@ -124,33 +128,48 @@ fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.padding(padding)) {
-            if (ui.busy != null || ui.restoreProgress != null) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            NavHost(nav, startDestination = if (pairing == null) "pair" else "gallery") {
+            if (ui.busy != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            NavHost(nav, startDestination = "gallery") {
                 composable("gallery") {
                     GalleryScreen(vm, access,
-                        onOpen = { nav.navigate("item/$it") },
+                        onOpen = { nav.navigate("view/$it") },
                         onActivity = { nav.navigate("activity") },
                         onFree = { nav.navigate("free") },
+                        onConnect = { nav.navigate("pair") },
                         onRequestMore = { permissionLauncher.launch(Permissions.mediaRequest()) })
                 }
-                composable("archive") { ArchiveScreen(vm, onFree = { nav.navigate("free") }) }
+                composable("archive") {
+                    ArchiveScreen(vm, onFree = { nav.navigate("free") }, onConnect = { nav.navigate("pair") },
+                        onGrantLocation = { permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_MEDIA_LOCATION)) })
+                }
                 composable("recovery") { RecoveryScreen(vm, onPair = { nav.navigate("pair") }) }
                 composable("settings") {
                     SettingsScreen(vm, onPair = { nav.navigate("pair") }, onActivity = { nav.navigate("activity") },
-                        onPermissions = { permissionLauncher.launch(Permissions.mediaRequest() + android.Manifest.permission.ACCESS_MEDIA_LOCATION) })
+                        onPermissions = { permissionLauncher.launch(Permissions.mediaRequest() + Manifest.permission.ACCESS_MEDIA_LOCATION) })
                 }
                 composable("free") { FreeSpaceScreen(vm, onBack = { nav.popBackStack() }) }
                 composable("activity") { ActivityScreen(vm, onBack = { nav.popBackStack() }) }
                 composable("pair") {
-                    PairScreen(vm, onDone = { nav.navigate("gallery") { popUpTo(nav.graph.id) { inclusive = true } } },
-                        onSkip = if (pairing != null) ({ nav.popBackStack() }) else null)
+                    PairScreen(vm, onDone = { nav.navigate("gallery") { popUpTo("gallery") { inclusive = true } } },
+                        onSkip = { nav.popBackStack() })
                 }
-                composable("item/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
-                    ItemScreen(vm, entry.arguments!!.getLong("id"), onBack = { nav.popBackStack() })
+                composable("view/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                    ViewerScreen(vm, entry.arguments!!.getLong("id"), onBack = { nav.popBackStack() },
+                        onConnect = { nav.navigate("pair") })
                 }
             }
         }
+    }
+
+    // 2) Sugerencia de conectar el PC, una vez dentro de la galería.
+    val loaded by vm.settingsLoaded.collectAsStateWithLifecycle()
+    val showPrompt = loaded && pairing == null && !settings.pcPromptNever && settings.pcPromptLaterUntil < System.currentTimeMillis() &&
+            !promptDismissedThisSession && current == "gallery"
+    if (showPrompt) {
+        ConnectPcSheet(
+            onConnect = { promptDismissedThisSession = true; nav.navigate("pair") },
+            onLater = { promptDismissedThisSession = true; vm.pcPromptLater() },
+            onNever = { promptDismissedThisSession = true; vm.pcPromptNever() },
+        )
     }
 }

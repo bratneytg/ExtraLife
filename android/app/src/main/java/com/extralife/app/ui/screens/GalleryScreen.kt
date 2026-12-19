@@ -60,8 +60,10 @@ fun GalleryScreen(
     onOpen: (Long) -> Unit,
     onActivity: () -> Unit,
     onFree: () -> Unit,
+    onConnect: () -> Unit,
     onRequestMore: () -> Unit,
 ) {
+    val pairing by vm.pairing.collectAsStateWithLifecycle()
     val items by vm.items.collectAsStateWithLifecycle()
     val folders by vm.folders.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
@@ -76,13 +78,16 @@ fun GalleryScreen(
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(if (selecting) stringResource(R.string.selected_n, selected.size) else stringResource(R.string.app_name)) },
+            title = { Text(if (selecting) stringResource(R.string.selected_n, selected.size) else stringResource(R.string.photos_title)) },
             navigationIcon = {
                 if (selecting) IconButton(onClick = { selected = emptySet() }) { Icon(Icons.Outlined.Close, null) }
             },
             actions = {
                 if (selecting) {
-                    TextButton(onClick = { vm.buildPreview(Selection.Manual(selected)); selected = emptySet() }) {
+                    TextButton(onClick = {
+                        if (pairing == null) onConnect() else vm.buildPreview(Selection.Manual(selected))
+                        selected = emptySet()
+                    }) {
                         Text(stringResource(R.string.archive_selected))
                     }
                 } else {
@@ -99,17 +104,24 @@ fun GalleryScreen(
                 }
             }
         }
-        // Resumen: estado del PC y espacio liberado
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Stat(stringResource(R.string.stat_items), items.size.toString())
-            Stat(stringResource(R.string.stat_freed), bytes(settings.freedBytesTotal))
-            Stat(
-                stringResource(R.string.stat_pc), when {
-                    ui.server != null -> stringResource(R.string.pc_online, vm.route() ?: "")
-                    ui.serverError != null -> stringResource(R.string.pc_offline)
-                    else -> "…"
-                }
-            )
+        // Resumen discreto: solo cuando hay un PC conectado; si no, la galería es una galería normal.
+        if (pairing != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Stat(stringResource(R.string.stat_items), items.size.toString())
+                Stat(stringResource(R.string.stat_freed), bytes(settings.freedBytesTotal))
+                Stat(
+                    stringResource(R.string.stat_pc), when {
+                        ui.server != null -> stringResource(R.string.pc_online, vm.route() ?: "")
+                        ui.serverError != null -> stringResource(R.string.pc_offline)
+                        else -> "…"
+                    }
+                )
+            }
+        } else if (settings.pcPromptNever || settings.pcPromptLaterUntil > System.currentTimeMillis()) {
+            // Acceso discreto para conectar más tarde
+            TextButton(onClick = onConnect, modifier = Modifier.padding(horizontal = 8.dp)) {
+                Text(stringResource(R.string.connect_chip))
+            }
         }
         if (verified != null && verified.count > 0) {
             Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {

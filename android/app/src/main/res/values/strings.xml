@@ -25,8 +25,35 @@
     <string name="permissions">Permisos</string>
 
     <!-- Bienvenida y permisos -->
-    <string name="welcome_title">Tus fotos, a salvo en tu PC</string>
-    <string name="welcome_text">ExtraLife envía tus fotos al ordenador sin pasar por ninguna nube, deja aquí una copia ligera y libera espacio solo cuando el PC confirma que el original ha llegado intacto.</string>
+    <string name="welcome_title">Tus fotos</string>
+    <string name="welcome_text">Para ver tu galería, ExtraLife necesita acceso a tus fotos y vídeos. Nada sale del teléfono hasta que tú conectes tu PC.</string>
+    <string name="photos_title">Fotos</string>
+
+    <!-- Conectar el PC («tu nube») -->
+    <string name="connect_title">Conecta tu nube personal</string>
+    <string name="connect_benefit_space">Libera espacio en el móvil enviando tus fotos a tu PC</string>
+    <string name="connect_benefit_private">Sin nubes de terceros: los originales solo se guardan en tu ordenador</string>
+    <string name="connect_benefit_restore">Recupera cualquier foto cuando quieras, aunque cambies de móvil</string>
+    <string name="connect_now">Conectar ahora</string>
+    <string name="connect_later">Más tarde</string>
+    <string name="connect_never">No, gracias</string>
+    <string name="connect_never_note">Puedes conectarlo cuando quieras desde Ajustes.</string>
+    <string name="connect_chip">Conectar con mi PC</string>
+    <string name="archive_need_pc">Para archivar fotos y liberar espacio, conecta primero tu PC.</string>
+    <string name="only_on_phone_hint">Esta foto solo está en el móvil. Conecta tu PC para tener una copia segura.</string>
+
+    <!-- Segundo plano -->
+    <string name="set_background">Funcionamiento en segundo plano</string>
+    <string name="background_why">Para que una migración larga no se corte con la pantalla apagada, permite que ExtraLife funcione sin restricciones de batería.</string>
+    <string name="background_allow">Permitir sin restricciones</string>
+    <string name="background_ok">ExtraLife puede trabajar en segundo plano sin restricciones. Las transferencias siguen aunque cierres la app o apagues la pantalla, y se reanudan solas si se corta la conexión.</string>
+    <string name="stop">Detener</string>
+    <string name="share">Compartir</string>
+    <string name="info">Info</string>
+    <string name="state_restoring">Restaurando a la galería…</string>
+    <string name="restoring_progress">Restaurando %1$d de %2$d · %3$s</string>
+    <string name="notif_restored_title">Restauración completada</string>
+    <string name="notif_restored_text">%1$d fotos han vuelto a la galería.</string>
     <string name="grant_gallery">Permitir acceso a la galería</string>
     <string name="partial_access">Acceso limitado: ExtraLife solo ve las fotos que elegiste. Para archivar toda la galería, permite el acceso a todas.</string>
     <string name="location_why">Para guardar el original exacto, ExtraLife necesita el permiso «Ubicación de fotos». Sin él, Android elimina las coordenadas GPS de las fotos al leerlas.</string>
@@ -180,7 +207,7 @@
     <!-- Notificaciones -->
     <string name="channel_progress">Progreso del archivado</string>
     <string name="channel_status">Estado</string>
-    <string name="uploading_title">Archivando en tu PC</string>
+    <string name="uploading_title">Transfiriendo con tu PC</string>
     <string name="uploading_prepare">Preparando…</string>
     <string name="uploading_progress">%1$d de %2$d · %3$s de %4$s</string>
     <string name="notif_ready_title">Listo para liberar espacio</string>

@@ -60,7 +60,25 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArchiveScreen(vm: MainViewModel, onFree: () -> Unit) {
+fun ArchiveScreen(vm: MainViewModel, onFree: () -> Unit, onConnect: () -> Unit, onGrantLocation: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val pairing by vm.pairing.collectAsStateWithLifecycle()
+    var hasLocation by remember { mutableStateOf(com.extralife.app.ui.Permissions.hasLocation(ctx)) }
+    var unrestricted by remember { mutableStateOf(vm.backgroundUnrestricted()) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        hasLocation = com.extralife.app.ui.Permissions.hasLocation(ctx)
+        unrestricted = vm.backgroundUnrestricted()
+        onPauseOrDispose { }
+    }
+    if (pairing == null) {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, androidx.compose.ui.Alignment.CenterVertically),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.connect_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.archive_need_pc), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onConnect) { Text(stringResource(R.string.connect_now)) }
+        }
+        return
+    }
     val s by vm.settings.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
@@ -78,6 +96,24 @@ fun ArchiveScreen(vm: MainViewModel, onFree: () -> Unit) {
         TopAppBar(title = { Text(stringResource(R.string.tab_archive)) })
         Text(stringResource(R.string.archive_intro), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!hasLocation) {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.location_why), style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onGrantLocation) { Text(stringResource(R.string.grant_location)) }
+                }
+            }
+        }
+        if (!unrestricted) {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.background_why), style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = {
+                        runCatching { ctx.startActivity(com.extralife.app.sync.Transfers.batteryExemptionIntent(ctx)) }
+                    }) { Text(stringResource(R.string.background_allow)) }
+                }
+            }
+        }
 
         SectionTitle(stringResource(R.string.what_to_archive))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -115,7 +151,7 @@ fun ArchiveScreen(vm: MainViewModel, onFree: () -> Unit) {
         }
 
         SectionTitle(stringResource(R.string.status))
-        val pending = summary.filter { it.state == ItemState.QUEUED || it.state == ItemState.UPLOADING }
+        val pending = summary.filter { it.state == ItemState.QUEUED || it.state == ItemState.UPLOADING || it.state == ItemState.RESTORING }
         val failed = summary.firstOrNull { it.state == ItemState.FAILED }
         val verified = summary.firstOrNull { it.state == ItemState.VERIFIED }
         val freed = summary.firstOrNull { it.state == ItemState.FREED }

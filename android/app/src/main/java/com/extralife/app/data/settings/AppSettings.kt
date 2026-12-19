@@ -50,6 +50,9 @@ data class AppSettings(
     val bandwidthKBps: Int = 0,
     // Estadísticas
     val freedBytesTotal: Long = 0,
+    // Sugerencia de conectar el PC: «No, gracias» o «Más tarde» (hasta esa fecha)
+    val pcPromptNever: Boolean = false,
+    val pcPromptLaterUntil: Long = 0,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -80,6 +83,8 @@ class SettingsRepository(private val context: Context) {
         val customUrl = stringPreferencesKey("customUrl")
         val bandwidth = intPreferencesKey("bandwidthKBps")
         val freed = longPreferencesKey("freedBytesTotal")
+        val pcNever = booleanPreferencesKey("pcPromptNever")
+        val pcLater = longPreferencesKey("pcPromptLaterUntil")
     }
 
     val flow: Flow<AppSettings> = context.dataStore.data.map { it.toSettings() }
@@ -112,6 +117,8 @@ class SettingsRepository(private val context: Context) {
             p[K.customUrl] = n.customUrl
             p[K.bandwidth] = n.bandwidthKBps
             p[K.freed] = n.freedBytesTotal
+            p[K.pcNever] = n.pcPromptNever
+            p[K.pcLater] = n.pcPromptLaterUntil
         }
     }
 
@@ -143,6 +150,8 @@ class SettingsRepository(private val context: Context) {
             customUrl = this[K.customUrl] ?: d.customUrl,
             bandwidthKBps = this[K.bandwidth] ?: d.bandwidthKBps,
             freedBytesTotal = this[K.freed] ?: d.freedBytesTotal,
+            pcPromptNever = this[K.pcNever] ?: d.pcPromptNever,
+            pcPromptLaterUntil = this[K.pcLater] ?: d.pcPromptLaterUntil,
         )
     }
 

@@ -15,6 +15,7 @@ import com.extralife.app.media.MediaIo
 import com.extralife.app.net.ApiClient
 import com.extralife.app.net.RemoteAsset
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
@@ -104,6 +105,43 @@ class Restorer(
         activity.insert(ActivityEntry(type = "RESTORED", message = "${item.relativePath}${item.displayName}"
                 + if (result.folderChanged) " → ${result.relativePath} (Android no permite la carpeta original)" else ""))
         result
+    }
+
+    data class QueueOutcome(val restored: Int, val failed: Int, val stoppedReason: String?)
+
+    /**
+     * Procesa la cola de restauración (estado RESTORING) en segundo plano. Cada archivo se verifica con su hash.
+     * Si falta espacio en el móvil se detiene y deja el resto en cola.
+     */
+    suspend fun runQueue(
+        shouldContinue: suspend () -> String? = { null },
+        onProgress: suspend (done: Int, total: Int, name: String?) -> Unit = { _, _, _ -> },
+    ): QueueOutcome {
+        val queue = dao.byState(ItemState.RESTORING)
+        var ok = 0
+        var fail = 0
+        for ((i, item) in queue.withIndex()) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            shouldContinue()?.let { return QueueOutcome(ok, fail, it) }
+            onProgress(i, queue.size, item.displayName)
+            try {
+                restore(item)
+                ok++
+            } catch (e: NoSpaceException) {
+                return QueueOutcome(ok, fail, e.message)
+            } catch (e: IOException) {
+                // Sin conexión: sigue en cola y se reanuda (la descarga parcial se conserva).
+                return QueueOutcome(ok, fail, e.message ?: "Sin conexión con el PC")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fail++
+                dao.update(item.copy(state = if (item.archivedAt == null) ItemState.REMOTE_ONLY else ItemState.FREED, lastError = e.message))
+                activity.insert(ActivityEntry(type = "ERROR", message = "Restaurar ${item.displayName}: ${e.message}"))
+            }
+        }
+        if (queue.isNotEmpty()) onProgress(queue.size, queue.size, null)
+        return QueueOutcome(ok, fail, null)
     }
 
     /** Busca en MediaStore si ya existe un archivo con ese nombre, carpeta y tamaño (para evitar duplicados). */
