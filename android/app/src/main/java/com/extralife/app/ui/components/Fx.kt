@@ -61,7 +61,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.extralife.app.R
 import com.extralife.app.ui.theme.Brand
-import com.extralife.app.ui.theme.LocalExtraColors
+import com.extralife.app.ui.theme.LocalLook
+import com.extralife.app.ui.theme.NavStyle
+import androidx.compose.foundation.layout.fillMaxWidth
 import com.extralife.app.ui.theme.Motion
 import kotlin.math.PI
 import kotlin.math.cos
@@ -74,25 +76,28 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressed: Float = 
     graphicsLayer { scaleX = scale; scaleY = scale }
 }
 
-/** Botón principal con el degradado de marca. */
+/** Botón principal: degradado en «Aurora»; color sólido de acento en los demás diseños. */
 @Composable
 fun GradientButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
+    val look = LocalLook.current
     val interaction = remember { MutableInteractionSource() }
     val alpha by animateFloatAsState(if (enabled) 1f else .45f, label = "alpha")
+    val shape = look.buttonShape
+    val label = if (look.uppercaseTitles) text.uppercase() else text
     Row(
         modifier
-            .pressScale(interaction)
+            .pressScale(interaction, .96f)
             .graphicsLayer { this.alpha = alpha }
-            .shadow(if (enabled) 14.dp else 0.dp, CircleShape, ambientColor = Brand.Magenta, spotColor = Brand.Violet)
-            .clip(CircleShape)
-            .background(Brand.gradient)
-            .clickable(interaction, indication = androidx.compose.material3.ripple(color = Color.White), enabled = enabled, onClick = onClick)
-            .padding(horizontal = 26.dp, vertical = 15.dp),
+            .then(if (look.buttonBrush != null && enabled) Modifier.shadow(14.dp, shape, ambientColor = Brand.Magenta, spotColor = Brand.Violet) else Modifier)
+            .clip(shape)
+            .then(if (look.buttonBrush != null) Modifier.background(look.buttonBrush) else Modifier.background(look.accent))
+            .clickable(interaction, indication = androidx.compose.material3.ripple(color = look.onAccent), enabled = enabled, onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        icon?.let { Icon(it, null, tint = Color.White, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)) }
-        Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge)
+        icon?.let { Icon(it, null, tint = look.onAccent, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)) }
+        Text(label, color = look.onAccent, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -106,11 +111,15 @@ fun ChestHero(size: Dp, modifier: Modifier = Modifier, framed: Boolean = true) {
     val float by t.animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "float")
     val glow by t.animateFloat(.55f, 1f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
     val twinkle by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "twinkle")
+    val look = LocalLook.current
+    val haloA = if (look.aurora) Brand.Gold else look.accent
+    val haloB = if (look.aurora) Brand.Magenta else look.accent
+    val sparkleColor = if (look.dark) Color.White else look.accent
     Box(modifier.size(size * 1.35f), contentAlignment = Alignment.Center) {
         // Halo cálido
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(
-                Brush.radialGradient(listOf(Brand.Gold.copy(alpha = .55f * glow), Brand.Magenta.copy(alpha = .18f * glow), Color.Transparent)),
+                Brush.radialGradient(listOf(haloA.copy(alpha = (if (look.aurora) .55f else .18f) * glow), haloB.copy(alpha = .08f * glow), Color.Transparent)),
                 radius = this.size.minDimension / 2f,
             )
         }
@@ -135,7 +144,7 @@ fun ChestHero(size: Dp, modifier: Modifier = Modifier, framed: Boolean = true) {
                 val angle = (phase * 2 * PI + i).toFloat()
                 val a = sin(phase * PI).toFloat()
                 val p = Offset(c.x + cos(angle) * r, c.y + sin(angle) * r * .8f)
-                sparkle(p, (4f + 4f * a) * density, Color.White.copy(alpha = a))
+                sparkle(p, (4f + 4f * a) * density, sparkleColor.copy(alpha = a))
             }
         }
     }
@@ -153,6 +162,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.sparkle(p: Offset, 
 /** Fondo «aurora»: tres manchas de luz de la marca que derivan lentamente. Un solo Canvas. */
 @Composable
 fun AuroraBackground(modifier: Modifier = Modifier, intensity: Float = 1f, content: @Composable BoxScope.() -> Unit = {}) {
+    if (!LocalLook.current.aurora) { Box(modifier, content = content); return }
     val t = rememberInfiniteTransition(label = "aurora")
     val a by t.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing)), label = "a")
     Box(modifier.drawBehind {
@@ -173,7 +183,9 @@ data class NavItem(val route: String, val label: String, val icon: ImageVector)
 /** Barra de navegación flotante tipo «píldora»: la etiqueta del elegido se despliega con un muelle. */
 @Composable
 fun FloatingNavBar(items: List<NavItem>, current: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    val extra = LocalExtraColors.current
+    val look = LocalLook.current
+    if (look.navStyle == NavStyle.TAB_BAR) { TabBar(items, current, onSelect, modifier); return }
+    val border = MaterialTheme.colorScheme.outlineVariant
     Row(
         modifier
             .navigationBarsPadding()
@@ -181,7 +193,7 @@ fun FloatingNavBar(items: List<NavItem>, current: String?, onSelect: (String) ->
             .shadow(20.dp, CircleShape, spotColor = Color.Black.copy(alpha = .35f))
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .96f))
-            .border(1.dp, extra.glassBorder, CircleShape)
+            .border(1.dp, border, CircleShape)
             .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -209,14 +221,42 @@ fun FloatingNavBar(items: List<NavItem>, current: String?, onSelect: (String) ->
     }
 }
 
+/** Barra de pestañas clásica (estilo iOS): ancho completo, línea fina arriba, icono y etiqueta debajo. */
+@Composable
+private fun TabBar(items: List<NavItem>, current: String?, onSelect: (String) -> Unit, modifier: Modifier) {
+    val look = LocalLook.current
+    val cs = MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.Column(
+        modifier.fillMaxWidth().background(cs.background.copy(alpha = .94f))
+    ) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(0.5.dp).background(cs.outline))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 6.dp, bottom = 4.dp)) {
+            items.forEach { item ->
+                val selected = item.route == current
+                val color by animateColorAsState(if (selected) look.accent else cs.onSurfaceVariant, label = "tab")
+                val interaction = remember { MutableInteractionSource() }
+                androidx.compose.foundation.layout.Column(
+                    Modifier.weight(1f).pressScale(interaction, .9f).clickable(interaction, indication = null) { onSelect(item.route) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(item.icon, item.label, tint = color, modifier = Modifier.size(25.dp))
+                    Text(if (look.uppercaseTitles) item.label.uppercase() else item.label, color = color,
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
 /** Píldora de transferencia en curso, con anillo de degradado que gira. */
 @Composable
 fun TransferPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val t = rememberInfiniteTransition(label = "pill")
     val rot by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "rot")
+    val accent = LocalLook.current.accent
     Row(
         modifier
-            .shadow(16.dp, CircleShape, spotColor = Brand.Violet)
+            .shadow(12.dp, CircleShape)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .clickable(onClick = onClick)
@@ -225,7 +265,7 @@ fun TransferPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
     ) {
         Canvas(Modifier.size(24.dp)) {
             rotate(rot) {
-                drawArc(Brush.sweepGradient(listOf(Color.Transparent, Brand.Violet, Brand.Magenta, Brand.Gold)), 0f, 300f, false,
+                drawArc(Brush.sweepGradient(listOf(Color.Transparent, accent, accent)), 0f, 300f, false,
                     style = Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }
         }
@@ -236,19 +276,22 @@ fun TransferPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
     }
 }
 
-/** Tarjeta con borde/fondo de degradado sutil. */
+/** Tarjeta: con brillo de degradado en «Aurora»; plana y agrupada (estilo iOS) en los demás. */
 @Composable
 fun GlowCard(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val look = LocalLook.current
     val shape = MaterialTheme.shapes.large
+    val cs = MaterialTheme.colorScheme
     Box(
         modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .drawBehind {
-                drawRect(Brush.linearGradient(listOf(Brand.Violet.copy(alpha = .16f), Brand.Magenta.copy(alpha = .10f), Brand.Amber.copy(alpha = .12f))))
-            }
-            .border(1.dp, Brush.linearGradient(listOf(Brand.Violet.copy(alpha = .5f), Brand.Magenta.copy(alpha = .3f), Brand.Gold.copy(alpha = .5f))), shape)
-            .padding(18.dp),
+            .background(cs.surfaceContainerLow)
+            .then(if (look.glowCards) Modifier
+                .drawBehind { drawRect(Brush.linearGradient(listOf(Brand.Violet.copy(alpha = .16f), Brand.Magenta.copy(alpha = .10f), Brand.Amber.copy(alpha = .12f)))) }
+                .border(1.dp, Brush.linearGradient(listOf(Brand.Violet.copy(alpha = .5f), Brand.Magenta.copy(alpha = .3f), Brand.Gold.copy(alpha = .5f))), shape)
+            else if (look.id == com.extralife.app.ui.theme.AppLook.TERMINAL || look.id == com.extralife.app.ui.theme.AppLook.PAPEL) Modifier.border(1.dp, cs.outline, shape)
+            else Modifier)
+            .padding(16.dp),
         content = content,
     )
 }

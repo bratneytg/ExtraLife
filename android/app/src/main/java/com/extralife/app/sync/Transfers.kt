@@ -43,14 +43,14 @@ object Transfers {
             val s = g.settings.current()
             if (userInitiated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val bytes = g.db.media().pendingTransferBytes()
-                if (runCatching { scheduleUserInitiated(context, bytes) }.isSuccess) return@launch
+                if (runCatching { scheduleUserInitiated(context, bytes, s.allowMobileData) }.isSuccess) return@launch
             }
             WorkScheduler.upload(context, s, userInitiated)
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun scheduleUserInitiated(context: Context, bytes: Long) {
+    private fun scheduleUserInitiated(context: Context, bytes: Long, mobileData: Boolean) {
         val js = context.getSystemService(JobScheduler::class.java)
         // Cualquier red con Internet, INCLUIDA una VPN: con Tailscale activo la red del móvil es una VPN, y el
         // NetworkRequest por defecto exige NOT_VPN, con lo que el trabajo nunca arrancaría.
@@ -58,6 +58,8 @@ object Transfers {
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .apply {
+                // Sin datos móviles: solo redes no medidas (Wi-Fi, Ethernet)
+                if (!mobileData) addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM)
                     removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED)
             }

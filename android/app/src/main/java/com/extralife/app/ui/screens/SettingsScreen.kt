@@ -85,6 +85,16 @@ fun SettingsScreen(vm: MainViewModel, onPair: () -> Unit, onActivity: () -> Unit
                         }
                     }
                 }
+                // ---- Apariencia ----
+                AppearanceSection(vm, s)
+                // ---- Datos móviles ----
+                SectionTitle(stringResource(R.string.set_mobile))
+                SwitchRow(stringResource(R.string.set_mobile_manual), stringResource(R.string.set_mobile_manual_desc), s.allowMobileData) { v ->
+                    vm.updateSettings { it.copy(allowMobileData = v) }
+                }
+                SwitchRow(stringResource(R.string.set_mobile_auto), stringResource(R.string.set_mobile_auto_desc), !s.wifiOnly) { v ->
+                    vm.updateSettings { it.copy(wifiOnly = !v) }
+                }
                 // ---- Reglas ----
                 SectionTitle(stringResource(R.string.set_rules))
                 Text(stringResource(R.string.set_age, s.ageValue), Modifier.padding(horizontal = 16.dp))
@@ -119,7 +129,6 @@ fun SettingsScreen(vm: MainViewModel, onPair: () -> Unit, onActivity: () -> Unit
                             enabled = s.autoEnabled)
                     }
                 }
-                SwitchRow(stringResource(R.string.set_wifi), checked = s.wifiOnly, enabled = s.autoEnabled) { v -> vm.updateSettings { it.copy(wifiOnly = v) } }
                 SwitchRow(stringResource(R.string.set_charging), checked = s.chargingOnly, enabled = s.autoEnabled) { v -> vm.updateSettings { it.copy(chargingOnly = v) } }
                 SwitchRow(stringResource(R.string.set_window), stringResource(R.string.set_window_desc, s.windowStartHour, s.windowEndHour),
                     s.windowEnabled, s.autoEnabled) { v -> vm.updateSettings { it.copy(windowEnabled = v) } }

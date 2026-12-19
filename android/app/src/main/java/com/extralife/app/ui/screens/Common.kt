@@ -83,8 +83,13 @@ fun StateBadge(state: ItemState, modifier: Modifier = Modifier) {
 
 @Composable
 fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp))
+    // Estilo iOS: cabecera de grupo en mayúsculas pequeñas y gris
+    val look = com.extralife.app.ui.theme.LocalLook.current
+    val ios = look.id == com.extralife.app.ui.theme.AppLook.NITIDO || look.uppercaseTitles
+    Text(if (ios) text.uppercase() else text,
+        style = if (ios) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
+        color = if (look.id == com.extralife.app.ui.theme.AppLook.NITIDO) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 6.dp))
 }
 
 @Composable

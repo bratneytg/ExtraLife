@@ -108,7 +108,7 @@ fun ArchiveScreen(vm: MainViewModel, onFree: () -> Unit, onConnect: () -> Unit, 
                     Text(stringResource(R.string.stat_freed), style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(bytes(freedAnim.toLong()),
-                        style = MaterialTheme.typography.displaySmall.copy(brush = com.extralife.app.ui.theme.Brand.gradient))
+                        style = com.extralife.app.ui.theme.LocalLook.current.highlightBrush?.let { MaterialTheme.typography.displaySmall.copy(brush = it) } ?: MaterialTheme.typography.displaySmall)
                     Text(stringResource(R.string.archive_intro), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

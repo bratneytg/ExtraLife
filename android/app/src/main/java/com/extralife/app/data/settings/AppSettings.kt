@@ -53,6 +53,11 @@ data class AppSettings(
     // Sugerencia de conectar el PC: «No, gracias» o «Más tarde» (hasta esa fecha)
     val pcPromptNever: Boolean = false,
     val pcPromptLaterUntil: Long = 0,
+    // Apariencia: diseño (AppLook) y modo claro/oscuro (DarkMode)
+    val look: String = "NITIDO",
+    val darkMode: String = "SYSTEM",
+    // Datos móviles para las transferencias que inicia el usuario (el automático usa «Solo con Wi-Fi»)
+    val allowMobileData: Boolean = true,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -85,6 +90,9 @@ class SettingsRepository(private val context: Context) {
         val freed = longPreferencesKey("freedBytesTotal")
         val pcNever = booleanPreferencesKey("pcPromptNever")
         val pcLater = longPreferencesKey("pcPromptLaterUntil")
+        val look = stringPreferencesKey("look")
+        val darkMode = stringPreferencesKey("darkMode")
+        val mobileData = booleanPreferencesKey("allowMobileData")
     }
 
     val flow: Flow<AppSettings> = context.dataStore.data.map { it.toSettings() }
@@ -119,6 +127,9 @@ class SettingsRepository(private val context: Context) {
             p[K.freed] = n.freedBytesTotal
             p[K.pcNever] = n.pcPromptNever
             p[K.pcLater] = n.pcPromptLaterUntil
+            p[K.look] = n.look
+            p[K.darkMode] = n.darkMode
+            p[K.mobileData] = n.allowMobileData
         }
     }
 
@@ -152,6 +163,9 @@ class SettingsRepository(private val context: Context) {
             freedBytesTotal = this[K.freed] ?: d.freedBytesTotal,
             pcPromptNever = this[K.pcNever] ?: d.pcPromptNever,
             pcPromptLaterUntil = this[K.pcLater] ?: d.pcPromptLaterUntil,
+            look = this[K.look] ?: d.look,
+            darkMode = this[K.darkMode] ?: d.darkMode,
+            allowMobileData = this[K.mobileData] ?: d.allowMobileData,
         )
     }
 

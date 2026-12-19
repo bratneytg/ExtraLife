@@ -65,7 +65,7 @@ object WorkScheduler {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
             .setInputData(workDataOf(UploadWorker.KEY_USER to userInitiated))
         if (userInitiated) {
-            b.setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            b.setConstraints(Constraints.Builder().setRequiredNetworkType(if (s.allowMobileData) NetworkType.CONNECTED else NetworkType.UNMETERED).build())
             b.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         } else {
             b.setConstraints(constraints(s))

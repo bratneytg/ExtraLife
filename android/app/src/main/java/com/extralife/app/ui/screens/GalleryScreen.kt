@@ -110,6 +110,13 @@ fun GalleryScreen(
     val bottom = LocalBottomInset.current
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val monthFmt = remember { DateTimeFormatter.ofPattern("LLLL yyyy") }
+    val look = com.extralife.app.ui.theme.LocalLook.current
+    val camera = folders.firstOrNull { MainViewModel.isCamera(it.relativePath) }
+    val otherFolders = remember(folders) { folders.filterNot { MainViewModel.isCamera(it.relativePath) } }
+    // Si el móvil no tiene carpeta de cámara, empezar en «Todas»
+    androidx.compose.runtime.LaunchedEffect(folders.isNotEmpty(), camera) {
+        if (folders.isNotEmpty() && camera == null && folder == MainViewModel.CAMERA) vm.folderFilter.value = null
+    }
     val grouped = remember(items) {
         items.groupBy { Instant.ofEpochMilli(it.dateTaken).atZone(ZoneId.systemDefault()).toLocalDate().withDayOfMonth(1) }
     }
@@ -153,15 +160,22 @@ fun GalleryScreen(
             LazyVerticalGrid(
                 GridCells.Adaptive(108.dp),
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 6.dp, end = 6.dp, bottom = bottom),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                contentPadding = PaddingValues(start = if (look.gridSpacing > 2.dp) 6.dp else 0.dp,
+                    end = if (look.gridSpacing > 2.dp) 6.dp else 0.dp, bottom = bottom),
+                horizontalArrangement = Arrangement.spacedBy(look.gridSpacing),
+                verticalArrangement = Arrangement.spacedBy(look.gridSpacing),
             ) {
                 // Cabecera: filtros por carpeta y tarjetas contextuales
                 item(span = { GridItemSpan(maxLineSpan) }, key = "chips", contentType = "chips") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                        item { FolderChip(stringResource(R.string.all) + " · ${items.size.takeIf { folder == null } ?: ""}".trimEnd(' ', '·'), folder == null) { vm.folderFilter.value = null } }
-                        items(folders, key = { it.relativePath }) { f ->
+                        // Orden: Cámara → Todas → resto de álbumes
+                        camera?.let { c ->
+                            item(key = "camera") {
+                                FolderChip("${stringResource(R.string.folder_camera)} · ${c.count}", folder == c.relativePath) { vm.folderFilter.value = c.relativePath }
+                            }
+                        }
+                        item(key = "all") { FolderChip(stringResource(R.string.all), folder == null) { vm.folderFilter.value = null } }
+                        items(otherFolders, key = { it.relativePath }) { f ->
                             FolderChip("${f.relativePath.trimEnd('/').substringAfterLast('/').ifBlank { f.relativePath }} · ${f.count}",
                                 folder == f.relativePath) { vm.folderFilter.value = f.relativePath }
                         }
@@ -180,8 +194,8 @@ fun GalleryScreen(
                         AnimatedVisibility((verified?.count ?: 0) > 0, enter = expandVertically(Motion.bouncy()) + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             GlowCard(Modifier.fillMaxWidth()) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(42.dp).clip(CircleShape).background(Brand.goldGradient), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Outlined.CleaningServices, null, tint = Color(0xFF5A1E0C))
+                                    Box(Modifier.size(42.dp).clip(CircleShape).background(look.accent), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Outlined.CleaningServices, null, tint = look.onAccent)
                                     }
                                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                         Text(stringResource(R.string.free_space), style = MaterialTheme.typography.titleMedium)
@@ -198,14 +212,15 @@ fun GalleryScreen(
                                 Text(stringResource(R.string.connect_chip))
                             }
                         } else if (pairing != null) {
-                            Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                                Stat(stringResource(R.string.stat_freed), bytes(settings.freedBytesTotal))
-                                Stat(stringResource(R.string.stat_pc), when {
-                                    ui.server != null -> stringResource(R.string.pc_online, vm.route() ?: "")
-                                    ui.serverError != null -> stringResource(R.string.pc_offline)
-                                    else -> "…"
-                                })
+                            // Una línea discreta, como el pie de la fototeca de iOS
+                            val pcText = when {
+                                ui.server != null -> stringResource(R.string.pc_online, vm.route() ?: "")
+                                ui.serverError != null -> stringResource(R.string.pc_offline)
+                                else -> "…"
                             }
+                            Text("${stringResource(R.string.stat_pc)}: $pcText · ${bytes(settings.freedBytesTotal)} ${stringResource(R.string.stat_freed)}",
+                                Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -274,11 +289,13 @@ private fun PhotoCell(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val scale by animateFloatAsState(if (selected) .86f else 1f, Motion.bouncy(), label = "sel")
-    val corner by animateDpAsState(if (selected) 18.dp else 8.dp, Motion.bouncy(), label = "corner")
+    val look = com.extralife.app.ui.theme.LocalLook.current
+    val corner by animateDpAsState(if (selected) 18.dp else look.cellCorner, Motion.bouncy(), label = "corner")
     Box(
         modifier
             .aspectRatio(1f)
             .pressScale(interaction, .95f)
+            .then(if (look.cellFrame > 0.dp) Modifier.background(look.cellFrameColor).padding(look.cellFrame) else Modifier)
             .combinedClickable(interaction, indication = null, onClick = onClick, onLongClick = onLongClick)
     ) {
         Thumb(

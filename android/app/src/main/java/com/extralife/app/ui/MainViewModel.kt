@@ -84,7 +84,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    val folderFilter = MutableStateFlow<String?>(null)
+    /** Al abrir, la galería empieza en la carpeta de la cámara (como Fotos). */
+    val folderFilter = MutableStateFlow<String?>(CAMERA)
     val items = folderFilter.flatMapLatest { dao.observe(it) }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     val folders = dao.folders().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     val summary = dao.summary().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
@@ -313,5 +314,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         g.api.invalidate()
         val info = g.api.info()
         _ui.update { it.copy(server = info, serverError = null, message = "Conectado por ${g.api.lastRoute}: ${info.serverName}") }
+    }
+
+    companion object {
+        const val CAMERA = "DCIM/Camera/"
+        fun isCamera(path: String) = path.equals(CAMERA, ignoreCase = true)
     }
 }

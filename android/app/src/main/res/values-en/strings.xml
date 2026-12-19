@@ -68,4 +68,15 @@
         <item quantity="one">Gallery: %1$d items (%2$d new)</item>
         <item quantity="other">Gallery: %1$d items (%2$d new)</item>
     </plurals>
+    <string name="set_appearance">Appearance</string>
+    <string name="look_nitido">Crisp</string>
+    <string name="look_papel">Paper</string>
+    <string name="look_grafito">Graphite</string>
+    <string name="look_terminal">Terminal</string>
+    <string name="look_aurora">Aurora</string>
+    <string name="mode_system">System</string>
+    <string name="mode_light">Light</string>
+    <string name="mode_dark">Dark</string>
+    <string name="folder_camera">Camera</string>
+    <string name="set_mobile">Mobile data</string>
 </resources>

@@ -231,4 +231,26 @@
         <item quantity="one">Galería: %1$d elementos (%2$d nuevo)</item>
         <item quantity="other">Galería: %1$d elementos (%2$d nuevos)</item>
     </plurals>
+    <!-- Apariencia -->
+    <string name="set_appearance">Apariencia</string>
+    <string name="look_nitido">Nítido</string>
+    <string name="look_nitido_desc">Limpio y claro, al estilo de Fotos de iPhone: fondo blanco o negro según el sistema, acento azul y cuadrícula sin márgenes.</string>
+    <string name="look_papel">Papel</string>
+    <string name="look_papel_desc">Álbum impreso: papel crema, letra con serifa, tinta azul y cada foto con su marco blanco.</string>
+    <string name="look_grafito">Grafito</string>
+    <string name="look_grafito_desc">Negro puro y monocromo, sin color: las fotos son lo único con color. Ideal para pantallas OLED.</string>
+    <string name="look_terminal">Terminal</string>
+    <string name="look_terminal_desc">Pantalla de fósforo verde, letra monoespaciada y esquinas rectas, como un ordenador clásico.</string>
+    <string name="look_aurora">Aurora</string>
+    <string name="look_aurora_desc">Expresivo: luces de color en movimiento, degradados y barra flotante.</string>
+    <string name="mode_system">Sistema</string>
+    <string name="mode_light">Claro</string>
+    <string name="mode_dark">Oscuro</string>
+    <string name="folder_camera">Cámara</string>
+    <!-- Datos móviles -->
+    <string name="set_mobile">Datos móviles</string>
+    <string name="set_mobile_manual">Al archivar o restaurar tú</string>
+    <string name="set_mobile_manual_desc">Permite transferir con datos móviles cuando no hay Wi-Fi (puede consumir mucho de tu tarifa)</string>
+    <string name="set_mobile_auto">En el archivado automático</string>
+    <string name="set_mobile_auto_desc">Si está desactivado, el automático espera a tener Wi-Fi</string>
 </resources>

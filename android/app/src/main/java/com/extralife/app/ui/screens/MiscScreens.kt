@@ -77,7 +77,7 @@ fun OnboardingScreen(onRequest: () -> Unit) {
             }
             AnimatedVisibility(shown, enter = fadeIn(tween(600, delayMillis = 250)) + slideInVertically(tween(600, 250, Motion.EmphasizedDecelerate)) { it / 2 }) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall.copy(brush = Brand.gradient))
+                    Text(stringResource(R.string.app_name), style = com.extralife.app.ui.theme.LocalLook.current.highlightBrush?.let { MaterialTheme.typography.displaySmall.copy(brush = it) } ?: MaterialTheme.typography.displaySmall)
                     Text(stringResource(R.string.welcome_tagline), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                     Text(stringResource(R.string.welcome_text), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -116,8 +116,9 @@ fun ConnectPcSheet(onConnect: () -> Unit, onLater: () -> Unit, onNever: () -> Un
 @Composable
 private fun Benefit(icon: ImageVector, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(Brand.gradient), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        val look = com.extralife.app.ui.theme.LocalLook.current
+        Box(Modifier.size(38.dp).clip(CircleShape).then(if (look.buttonBrush != null) Modifier.background(look.buttonBrush) else Modifier.background(look.accent)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = look.onAccent, modifier = Modifier.size(20.dp))
         }
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }

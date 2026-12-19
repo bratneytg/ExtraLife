@@ -8,6 +8,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import com.extralife.app.ui.AppRoot
 import com.extralife.app.ui.theme.ExtraLifeTheme
+import com.extralife.app.ui.theme.AppLook
+import com.extralife.app.ui.theme.DarkMode
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 
 class MainActivity : ComponentActivity() {
 
@@ -18,8 +22,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         startRoute.value = intent?.getStringExtra("route")
         setContent {
-            ExtraLifeTheme {
-                AppRoot(startRoute.value) { startRoute.value = null }
+            val settings by (application as ExtraLifeApp).graph.settings.flow
+                .collectAsState(initial = null)
+            val s = settings
+            if (s != null) {
+                ExtraLifeTheme(
+                    look = runCatching { AppLook.valueOf(s.look) }.getOrDefault(AppLook.NITIDO),
+                    mode = runCatching { DarkMode.valueOf(s.darkMode) }.getOrDefault(DarkMode.SYSTEM),
+                ) {
+                    AppRoot(startRoute.value) { startRoute.value = null }
+                }
             }
         }
     }
