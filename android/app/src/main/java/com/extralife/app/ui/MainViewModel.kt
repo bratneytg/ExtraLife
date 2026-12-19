@@ -76,6 +76,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _pairing = MutableStateFlow(g.pairing.load())
     val pairing: StateFlow<Pairing?> = _pairing.asStateFlow()
 
+    init {
+        // Reanudar transferencias que quedaron en cola (app actualizada, reinicio, trabajo cancelado por el sistema…)
+        viewModelScope.launch {
+            if (_pairing.value != null && dao.pendingTransfers() > 0) Transfers.start(getApplication(), userInitiated = true)
+        }
+    }
+
     val folderFilter = MutableStateFlow<String?>(null)
     val items = folderFilter.flatMapLatest { dao.observe(it) }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     val folders = dao.folders().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())

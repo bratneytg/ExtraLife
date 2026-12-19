@@ -1,5 +1,16 @@
 # Bitácora de desarrollo
 
+## 2026-12-19 — Primera migración real (Pixel 8 Pro → PC por Tailscale)
+- Servidor instalado con `install-windows.ps1` en `%LOCALAPPDATA%\Programs\ExtraLife`, raíz `C:\ExtraLife\Archivo`.
+- **Red**: el móvil estaba con 5G (Wi-Fi apagada) y la Wi-Fi del PC está como red **pública** en Windows, así que el cortafuegos bloquea ExtraLife en la LAN. Solución elegida: **Tailscale en el móvil** (100.99.225.113:8443 alcanzable).
+- **Espacio**: C: tiene 466 GB con ~6–8 GB libres. El margen del 5 % (≈25 GB) bloqueaba todo; se ajustó `space.marginPercent = 0`, manteniendo la reserva mínima de 2 GB. Para la galería completa (25 518 elementos) hará falta más espacio o cambiar la raíz.
+- Vinculación por QR correcta (vía Tailscale).
+- Prueba: 3 elementos (5,3 MB) seleccionados a mano → vista previa con el espacio del PC → «Archivar» → app enviada al escritorio de inmediato → **las 3 llegaron en unos 14 s en segundo plano**. El SHA-256 coincide en el PC, el manifiesto y el original del móvil (byte a byte, con EXIF/GPS). La ruta de carpetas es la del móvil y se conservó la fecha de modificación. Notificación «Listo para liberar espacio» y tarjeta en la galería correctas.
+- **Fallo encontrado y corregido**: el trabajo de transferencia iniciado por el usuario nunca arrancaba con Tailscale activo. El `NetworkRequest` por defecto exige `NOT_VPN` (y `NOT_BANDWIDTH_CONSTRAINED`), y la red del móvil con Tailscale es una VPN. Ahora se aceptan VPN, un trabajo con otra condición de red se reemplaza, y al abrir la app se reanudan las colas pendientes.
+- Vinculación: se guarda con `commit()` (síncrono) y se registra cualquier error al leerla. Hubo una pérdida aparente de la vinculación durante las pruebas con toques simulados; tras reiniciar la app la vinculación carga bien y no se ha vuelto a reproducir.
+- `install-windows.ps1` guardado con BOM UTF-8 (acentos correctos en PowerShell 5.1).
+- Sin probar aún: «Liberar espacio» (papelera de Android con confirmación), descargar o restaurar un original y una migración grande.
+
 ## 2026-12-19 — Prueba en el Pixel 8 Pro (release)
 - Instalada `app-release.apk` (R8). Arranca sin errores; galería con 25 518 elementos; visor y deslizar entre fotos correctos.
 - **Fluidez medida** (`dumpsys gfxinfo`, 8 desplazamientos rápidos de la galería): 970 fotogramas, **0,72 % con tirones**, p50 5 ms, p90 11 ms, p95 12 ms.

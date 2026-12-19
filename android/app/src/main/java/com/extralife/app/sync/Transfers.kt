@@ -52,10 +52,18 @@ object Transfers {
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun scheduleUserInitiated(context: Context, bytes: Long) {
         val js = context.getSystemService(JobScheduler::class.java)
-        if (js.getPendingJob(JOB_ID) != null) return // ya hay una en curso: procesará también lo nuevo
+        // Cualquier red con Internet, INCLUIDA una VPN: con Tailscale activo la red del móvil es una VPN, y el
+        // NetworkRequest por defecto exige NOT_VPN, con lo que el trabajo nunca arrancaría.
         val network = NetworkRequest.Builder()
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM)
+                    removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED)
+            }
             .build()
+        // Ya hay una con la misma condición de red: procesará también lo nuevo (la cola vive en Room).
+        if (js.getPendingJob(JOB_ID)?.requiredNetwork == network) return
         val info = JobInfo.Builder(JOB_ID, ComponentName(context, TransferJobService::class.java))
             .setUserInitiated(true)
             .setRequiredNetwork(network)

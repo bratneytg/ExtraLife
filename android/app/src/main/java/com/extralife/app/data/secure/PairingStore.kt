@@ -34,12 +34,15 @@ class PairingStore(context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun load(): Pairing? {
-        val enc = prefs.getString(KEY, null) ?: return null
-        return runCatching { json.decodeFromString<Pairing>(decrypt(enc)) }.getOrNull()
+        val enc = prefs.getString(KEY, null) ?: return null.also { android.util.Log.i("ExtraLife", "Sin vinculación guardada") }
+        return runCatching { json.decodeFromString(Pairing.serializer(), decrypt(enc)) }
+            .onFailure { android.util.Log.e("ExtraLife", "No se pudo leer la vinculación guardada", it) }
+            .getOrNull()
     }
 
     fun save(p: Pairing) {
-        prefs.edit().putString(KEY, encrypt(json.encodeToString(p))).apply()
+        // commit(): la vinculación debe quedar en disco antes de seguir (no se puede perder si el proceso muere)
+        prefs.edit().putString(KEY, encrypt(json.encodeToString(Pairing.serializer(), p))).commit()
     }
 
     fun clear() {
