@@ -48,7 +48,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: gradle
-      - uses: android-actions/setup-android@v3
+      # ubuntu-latest ya incluye el Android SDK (ANDROID_HOME); AGP descarga la plataforma que falte.
       - name: Compilar APK y pruebas unitarias
         run: |
           chmod +x gradlew
