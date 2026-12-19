@@ -1,4 +1,4 @@
-# Instala ExtraLife Server para el usuario actual (sin permisos de administrador).
+﻿# Instala ExtraLife Server para el usuario actual (sin permisos de administrador).
 # Uso (desde la carpeta pc, tras .\gradlew.bat jpackage):
 #   powershell -ExecutionPolicy Bypass -File .\install-windows.ps1
 param(
