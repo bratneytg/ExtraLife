@@ -1,0 +1,30 @@
+# Gradle / builds
+.gradle/
+build/
+**/build/
+!**/gradle/wrapper/gradle-wrapper.jar
+
+# Android
+local.properties
+*.apk
+*.aab
+.cxx/
+captures/
+*.keystore
+*.jks
+!android/app/debug.keystore
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# SO
+Thumbs.db
+.DS_Store
+
+# Datos locales de pruebas
+*.db
+*.db-wal
+*.db-shm

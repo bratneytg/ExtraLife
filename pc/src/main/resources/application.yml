@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: extralife-server
+  datasource:
+    # La URL real la fija ExtraLifeServerApplication con el directorio de datos.
+    url: jdbc:sqlite:extralife.db
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      maximum-pool-size: 4
+      connection-init-sql: PRAGMA foreign_keys=ON
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      enabled: false
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: 8443
+  ssl:
+    enabled: false
+  tomcat:
+    connection-timeout: 60s
+    max-swallow-size: -1
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/css,application/javascript
+
+extralife:
+  data-dir: ${user.home}/.extralife
+  admin-port: 8080
+  port-routing: true
+  default-root: C:\ExtraLife\Archivo
+  tls:
+    fingerprint: ""
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      base-path: /admin/actuator
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    root: INFO
+    com.extralife: INFO
+  file:
+    name: ${logging.file.path:${user.home}/.extralife/logs}/extralife.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 14

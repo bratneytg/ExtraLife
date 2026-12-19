@@ -1,0 +1,326 @@
+// ExtraLife — panel local. JavaScript sin dependencias; enrutado por hash.
+'use strict';
+
+const $view = document.getElementById('view');
+const ADMIN_HEADERS = { 'X-ExtraLife-Admin': '1', 'Content-Type': 'application/json' };
+let timers = [];
+
+async function api(path, opts = {}) {
+  const res = await fetch('/admin/api' + path, {
+    method: opts.method || 'GET',
+    headers: opts.method && opts.method !== 'GET' ? ADMIN_HEADERS : {},
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  const type = res.headers.get('content-type') || '';
+  const data = type.includes('json') ? await res.json() : null;
+  if (!res.ok) throw new Error((data && data.message) || res.statusText);
+  return data;
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function bytes(n) {
+  if (n == null) return '—';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; let v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return v.toLocaleString(I18N.lang, { maximumFractionDigits: i ? 1 : 0 }) + ' ' + u[i];
+}
+function date(s) {
+  if (!s) return '—';
+  const d = typeof s === 'number' ? new Date(s) : new Date(s);
+  return d.toLocaleString(I18N.lang, { dateStyle: 'medium', timeStyle: 'short' });
+}
+function toast(msg, error) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = 'toast show' + (error ? ' error' : '');
+  clearTimeout(el._t); el._t = setTimeout(() => el.className = 'toast', 4500);
+}
+function every(ms, fn) { timers.push(setInterval(fn, ms)); }
+async function guard(fn) { try { await fn(); } catch (e) { toast(e.message, true); } }
+
+// ------------------------------------------------------------------ Vistas
+
+const views = {
+  async '/'() {
+    const s = await api('/status');
+    const used = s.diskTotal ? (1 - s.diskFree / s.diskTotal) : 0;
+    const level = s.diskFree < s.minFreeBytes * 2 ? 'danger' : used > .85 ? 'warn' : '';
+    const devs = s.devices.filter(d => d.hasToken && !d.revoked);
+    $view.innerHTML = `
+      <h1>${t('Inicio')}</h1>
+      <div class="grid">
+        <div class="card"><h3>${t('Espacio en disco')}</h3>
+          <div class="kpi">${bytes(s.diskFree)}</div>
+          <div class="muted">${t('libres de')} ${bytes(s.diskTotal)}</div>
+          <div class="bar ${level}"><span style="width:${(used * 100).toFixed(1)}%"></span></div>
+          ${level === 'danger' ? `<p class="badge danger">Poco espacio: el PC rechazará archivados que no quepan</p>` : ''}
+        </div>
+        <div class="card"><h3>${t('Archivado')}</h3>
+          <div class="kpi">${bytes(s.archiveBytes)}</div>
+          <div class="muted">${s.archiveCount.toLocaleString(I18N.lang)} ${t('archivos')}</div>
+        </div>
+        <div class="card"><h3>${t('Estado')}</h3>
+          <div class="kpi">${s.receivingPaused ? t('En pausa') : t('Recibiendo')}</div>
+          <div class="muted">${s.activeUploads} subidas en curso</div>
+          <div class="actions" style="margin-top:10px">
+            <button id="pause">${s.receivingPaused ? 'Reanudar recepción' : 'Pausar recepción'}</button>
+          </div>
+        </div>
+        <div class="card"><h3>${t('Dispositivos vinculados')}</h3>
+          <div class="kpi">${devs.length}</div>
+          <div class="muted">${devs.filter(d => d.online).length} ${t('En línea').toLowerCase()}</div>
+        </div>
+      </div>
+      <h2>${t('Directorio raíz')}</h2>
+      <div class="card row"><div><div>${esc(s.root)}</div>
+        <div class="muted">${s.rootExists ? 'Organizado por dispositivo; cada carpeta replica las del móvil' : 'Se creará al recibir la primera foto'}</div></div>
+        <button id="openRoot">${t('Abrir en el Explorador')}</button></div>
+      <h2>${t('Dispositivos vinculados')}</h2>
+      ${devs.length ? devs.map(deviceCard).join('') : `<div class="card row"><div>${t('Ninguno todavía')}</div><a class="btn primary" href="#/vincular"><button class="primary">${t('Vincular móvil')}</button></a></div>`}
+      <h2>${t('Actividad reciente')}</h2>
+      <div class="card" id="act">…</div>`;
+    document.getElementById('openRoot').onclick = () => guard(() => api('/open-folder', { method: 'POST', body: {} }));
+    document.getElementById('pause').onclick = () => guard(async () => {
+      await api('/settings', { method: 'PUT', body: { 'upload.paused': String(!s.receivingPaused) } });
+      route();
+    });
+    renderActivity(document.getElementById('act'), 8);
+    every(10000, () => { if (location.hash === '' || location.hash === '#/') route(true); });
+  },
+
+  async '/vincular'() {
+    $view.innerHTML = `<h1>${t('Vincular móvil')}</h1>
+      <div class="card stack">
+        <p>1. Instala la app <b>ExtraLife</b> en el móvil y pulsa <b>Vincular con el PC</b>.<br>
+           2. Genera el código y escanéalo. Caduca a los 5 minutos y solo sirve una vez.<br>
+           3. Para usarlo fuera de casa, instala Tailscale en el móvil con la misma cuenta, o activa Funnel en <a href="#/remoto">Acceso remoto</a>.</p>
+        <div id="pairBox" class="actions"><button class="primary" id="gen">${t('Generar código QR')}</button></div>
+      </div>`;
+    const box = document.getElementById('pairBox');
+    const show = (p) => {
+      if (!p.open) { box.innerHTML = `<button class="primary" id="gen">${t('Generar código QR')}</button>`; document.getElementById('gen').onclick = open; return; }
+      const left = () => Math.max(0, Math.round((new Date(p.expiresAt) - Date.now()) / 1000));
+      box.innerHTML = `<div class="stack">
+          <img class="qr" alt="Código QR de emparejamiento" src="/admin/api/pairing/qr.png?ts=${Date.now()}">
+          <div>${t('Escanea este código con la app ExtraLife del móvil')} · ${t('Caduca en')} <b id="left">${left()}</b> s</div>
+          <div class="muted">Direcciones incluidas: ${p.endpoints.map(e => `<span class="badge">${esc(e.t)}: ${esc(e.u)}</span>`).join(' ')}</div>
+          <div class="actions"><button id="cancel">${t('Cancelar')}</button></div></div>`;
+      document.getElementById('cancel').onclick = () => guard(async () => { await api('/pairing', { method: 'DELETE' }); show({ open: false }); });
+      every(1000, () => { const el = document.getElementById('left'); if (el) el.textContent = left(); });
+    };
+    const open = () => guard(async () => show(await api('/pairing', { method: 'POST' })));
+    document.getElementById('gen').onclick = open;
+    const cur = await api('/pairing'); if (cur.open) show(cur);
+    const before = (await api('/devices')).length;
+    every(2000, async () => {
+      if (location.hash !== '#/vincular') return;
+      const list = await api('/devices');
+      if (list.length > before) { toast('Móvil vinculado: ' + list[list.length - 1].name); location.hash = '#/dispositivos'; }
+    });
+  },
+
+  async '/dispositivos'() {
+    const list = await api('/devices');
+    $view.innerHTML = `<h1>${t('Dispositivos')}</h1>
+      ${list.length ? list.map(deviceCard).join('') : `<div class="card">${t('Ninguno todavía')}</div>`}
+      <p class="muted">Cada dispositivo guarda sus fotos en su propia carpeta dentro del directorio raíz.
+      Revocar el acceso no borra ninguna foto del PC.</p>`;
+    $view.querySelectorAll('[data-revoke]').forEach(b => b.onclick = () => guard(async () => {
+      if (!confirm('¿Revocar el acceso de este dispositivo? Tendrás que volver a vincularlo.')) return;
+      await api(`/devices/${b.dataset.revoke}/revoke`, { method: 'POST' }); route();
+    }));
+    $view.querySelectorAll('[data-rename]').forEach(b => b.onclick = () => guard(async () => {
+      const name = prompt('Nuevo nombre del dispositivo'); if (!name) return;
+      await api(`/devices/${b.dataset.rename}/name`, { method: 'PUT', body: { name } }); route();
+    }));
+  },
+
+  async '/archivo'() {
+    const [devs, folders] = await Promise.all([api('/devices'), api('/folders')]);
+    const names = Object.fromEntries(devs.map(d => [d.id, d.name]));
+    $view.innerHTML = `<h1>${t('Archivo')}</h1>
+      <div class="card"><table><thead><tr><th>Dispositivo</th><th>Carpeta</th><th>Archivos</th><th>Tamaño</th><th>Fechas</th></tr></thead>
+      <tbody>${folders.map(f => `<tr data-dev="${esc(f.deviceId)}" data-folder="${esc(f.folder)}" style="cursor:pointer">
+        <td>${esc(names[f.deviceId] || f.deviceId)}</td><td>${esc(f.folder)}</td><td>${f.count}</td><td>${bytes(f.bytes)}</td>
+        <td class="muted">${f.minTaken ? new Date(f.minTaken).toLocaleDateString() : ''} – ${f.maxTaken ? new Date(f.maxTaken).toLocaleDateString() : ''}</td></tr>`).join('')
+        || `<tr><td colspan="5" class="muted">Aún no hay nada archivado</td></tr>`}</tbody></table></div>
+      <div id="gallery"></div>`;
+    $view.querySelectorAll('tr[data-folder]').forEach(tr => tr.onclick = () => gallery(tr.dataset.dev, tr.dataset.folder));
+  },
+
+  async '/integridad'() {
+    const [st, set] = await Promise.all([api('/status'), api('/settings')]);
+    const i = st.integrity, b = st.backup;
+    $view.innerHTML = `<h1>${t('Integridad y copia')}</h1>
+      <h2>Verificación de integridad</h2>
+      <div class="card stack">
+        <p class="muted">Recalcula el SHA-256 de cada archivo y lo compara con el registrado al archivarlo.
+        Última ejecución: ${date(st.integrityLastRun)}</p>
+        <div>${i.running ? `En curso: ${i.checked} / ${i.total}` : i.finishedAt ? `Resultado: <span class="badge ok">${i.ok} correctos</span> <span class="badge ${i.missing ? 'danger' : ''}">${i.missing} ausentes</span> <span class="badge ${i.corrupt ? 'danger' : ''}">${i.corrupt} dañados</span>` : ''}</div>
+        ${i.problems && i.problems.length ? `<pre>${esc(i.problems.join('\n'))}</pre>` : ''}
+        <div class="actions"><button class="primary" id="verify" ${i.running ? 'disabled' : ''}>${t('Verificar ahora')}</button>
+        <button id="rebuild">${t('Reconstruir índice')}</button></div>
+        <p class="muted">«Reconstruir índice» vuelve a leer todos los manifiestos del directorio raíz. Úsalo tras mover o restaurar el archivo.</p>
+      </div>
+      <h2>Copia de seguridad secundaria</h2>
+      <div class="card stack">
+        <p class="muted">Copia incremental del archivo completo (fotos y manifiestos) a un disco externo o carpeta. Nunca borra nada en el destino.
+        Se comprueba el espacio antes de copiar.</p>
+        <div class="setting"><div>Carpeta de destino<div class="muted">p. ej. E:\\ExtraLife-Copia</div></div><input type="text" id="bkTarget" value="${esc(set['backup.target'])}"></div>
+        <div class="setting"><div>Copia automática diaria</div><label class="switch"><input type="checkbox" id="bkOn" ${set['backup.enabled'] === 'true' ? 'checked' : ''}><span></span></label></div>
+        <div class="setting"><div>Hora de la copia</div><input type="number" min="0" max="23" id="bkHour" value="${esc(set['backup.hour'])}"></div>
+        <div>${b.running ? `Copiando ${b.filesCopied} / ${b.filesToCopy} (${bytes(b.bytesCopied)} de ${bytes(b.bytesToCopy)})` : b.error ? `<span class="badge danger">${esc(b.error)}</span>` : b.finishedAt ? `Última copia: ${date(b.finishedAt)} — ${b.filesCopied} archivos` : ''}</div>
+        <div class="actions"><button id="bkSave">${t('Guardar')}</button><button class="primary" id="bkRun">${t('Copiar ahora')}</button></div>
+      </div>`;
+    document.getElementById('verify').onclick = () => guard(async () => { await api('/integrity/run', { method: 'POST' }); toast('Verificación iniciada'); setTimeout(route, 800); });
+    document.getElementById('rebuild').onclick = () => guard(async () => {
+      const r = await api('/index/rebuild', { method: 'POST' });
+      toast(`Índice reconstruido: ${r.assets} archivos de ${r.devices} dispositivos`); route();
+    });
+    document.getElementById('bkSave').onclick = () => guard(async () => {
+      await api('/settings', { method: 'PUT', body: { 'backup.target': val('bkTarget'), 'backup.enabled': String(chk('bkOn')), 'backup.hour': val('bkHour') } });
+      toast(t('Guardado'));
+    });
+    document.getElementById('bkRun').onclick = () => guard(async () => { await api('/backup/run', { method: 'POST' }); toast('Copia iniciada'); setTimeout(route, 800); });
+    if (i.running || b.running) every(2000, () => { if (location.hash === '#/integridad') route(true); });
+  },
+
+  async '/remoto'() {
+    const n = await api('/network');
+    const ts = n.tailscale;
+    $view.innerHTML = `<h1>${t('Acceso remoto')}</h1>
+      <div class="card stack"><h3>Tailscale (recomendado)</h3>
+        <div><span class="dot ${ts.running ? 'on' : ''}"></span>${ts.installed ? (ts.running ? 'Conectado' : 'Instalado, no conectado (' + esc(ts.backendState) + ')') : 'No instalado'}</div>
+        ${ts.running ? `<div class="muted">IP: ${esc((ts.ips || []).join(', '))} · Nombre: ${esc(ts.dnsName || '—')}</div>` : ''}
+        <p class="muted">Funciona con DS-Lite y sin abrir puertos: los dispositivos se conectan directamente (o mediante relés DERP) por un túnel WireGuard cifrado.
+        Instala Tailscale en el móvil con la misma cuenta y vuelve a generar el QR: incluirá la dirección 100.x del PC.</p>
+      </div>
+      <h2>Tailscale Funnel (opcional)</h2>
+      <div class="card stack">
+        <p class="muted">Publica <b>solo la API</b> del móvil (no este panel) en <code>https://${esc(ts.dnsName || 'tu-pc.tu-tailnet.ts.net')}</code>, con un certificado público válido,
+        para que el móvil pueda conectar <b>sin</b> instalar Tailscale. Todas las peticiones exigen el token del dispositivo. Las fotos siguen guardándose solo en tu PC.
+        Requisitos (una vez): en el panel de administración de Tailscale activa <b>HTTPS</b> y permite el atributo <b>funnel</b> en tu política.</p>
+        <div><span class="dot ${n.funnelEnabled ? 'on' : ''}"></span>${n.funnelEnabled ? 'Activo: ' + esc(n.funnelUrl) : 'Desactivado'}</div>
+        <div class="actions">${n.funnelEnabled ? `<button class="danger" id="fOff">${t('Desactivar Funnel')}</button>` : `<button class="primary" id="fOn" ${ts.running ? '' : 'disabled'}>${t('Activar Funnel')}</button>`}
+          <button id="fStatus">Ver estado</button></div>
+        <pre id="fOut" style="display:none"></pre>
+      </div>
+      <h2>Direcciones que recibirá el móvil</h2>
+      <div class="card"><table><thead><tr><th>Tipo</th><th>Dirección</th><th>Certificado</th></tr></thead><tbody>
+        ${n.endpoints.map(e => `<tr><td>${esc(e.type)}</td><td>${esc(e.url)}</td><td>${e.pinned ? 'Propio (huella fijada)' : 'Público (Let\'s Encrypt)'}</td></tr>`).join('')}
+      </tbody></table><p class="muted">El móvil prueba en este orden y usa la primera que responda.</p></div>`;
+    const out = (r) => { const el = document.getElementById('fOut'); el.style.display = 'block'; el.textContent = r.output || (r.ok ? 'OK' : 'Error'); };
+    const on = document.getElementById('fOn'), off = document.getElementById('fOff');
+    if (on) on.onclick = () => guard(async () => { const r = await api('/funnel', { method: 'POST', body: { enabled: true } }); out(r); if (r.ok) { toast('Funnel activado'); setTimeout(route, 1500); } });
+    if (off) off.onclick = () => guard(async () => { out(await api('/funnel', { method: 'POST', body: { enabled: false } })); route(); });
+    document.getElementById('fStatus').onclick = () => guard(async () => out(await api('/funnel')));
+  },
+
+  async '/actividad'() {
+    $view.innerHTML = `<h1>${t('Actividad')}</h1>
+      <div class="actions" style="margin-bottom:12px"><a href="/admin/api/logs/export"><button>${t('Exportar registros')}</button></a></div>
+      <div class="card" id="act">…</div>`;
+    renderActivity(document.getElementById('act'), 300);
+  },
+
+  async '/ajustes'() {
+    const s = await api('/settings');
+    const tab = sessionStorage.getItem('settingsTab') || 'basic';
+    $view.innerHTML = `<h1>${t('Ajustes')}</h1>
+      <div class="tabs"><button data-tab="basic" class="${tab === 'basic' ? 'active' : ''}">${t('Básicos')}</button>
+        <button data-tab="adv" class="${tab === 'adv' ? 'active' : ''}">${t('Avanzados')}</button></div>
+      <div class="card" id="basic" style="${tab === 'basic' ? '' : 'display:none'}">
+        <div class="setting"><div>${t('Directorio raíz')}<div class="muted">Dónde se guardan las fotos. Si apuntas a un archivo de ExtraLife ya existente, se reconstruye el índice.</div></div>
+          <input type="text" id="root" value="${esc(s['archive.root'])}"></div>
+        <div class="setting"><div>${t('Nombre del PC')}<div class="muted">Se muestra en el móvil</div></div><input type="text" id="name" value="${esc(s['server.name'])}"></div>
+        <div class="setting"><div>${t('Arrancar con Windows')}<div class="muted">Se inicia minimizado en la bandeja del sistema</div></div>
+          <label class="switch"><input type="checkbox" id="auto" ${s.autostart ? 'checked' : ''} ${s.autostartSupported ? '' : 'disabled'}><span></span></label></div>
+        <div class="setting"><div>${t('Idioma')}</div><select id="lang"><option value="es">Español</option><option value="en">English</option></select></div>
+        <div class="setting"><div>Verificación periódica de integridad</div><label class="switch"><input type="checkbox" id="intOn" ${s['integrity.enabled'] === 'true' ? 'checked' : ''}><span></span></label></div>
+      </div>
+      <div class="card" id="adv" style="${tab === 'adv' ? '' : 'display:none'}">
+        <div class="setting"><div>Espacio mínimo libre que se respeta (GB)<div class="muted">El PC rechaza archivados que lo invadan</div></div><input type="number" step="0.5" min="0" id="minFree" value="${(Number(s['space.minFreeBytes']) / 1073741824).toFixed(1)}"></div>
+        <div class="setting"><div>Margen adicional (% de la selección)</div><input type="number" min="0" max="100" id="margin" value="${esc(s['space.marginPercent'])}"></div>
+        <div class="setting"><div>Tamaño de trozo de subida (MB)</div><input type="number" min="1" max="16" id="chunk" value="${Number(s['upload.chunkSize']) / 1048576}"></div>
+        <div class="setting"><div>Intervalo de verificación (días)</div><input type="number" min="1" id="intDays" value="${esc(s['integrity.intervalDays'])}"></div>
+        <div class="setting"><div>Directorio de datos de la aplicación<div class="muted">Base de datos, certificado y registros (no contiene fotos)</div></div><div class="muted">${esc(s.dataDir)}</div></div>
+        <div class="setting"><div>Documentación de la API</div><div><a href="/swagger-ui.html" target="_blank">Swagger UI</a> · <a href="/v3/api-docs/v1-movil" target="_blank">OpenAPI JSON</a></div></div>
+      </div>
+      <div class="actions" style="margin-top:16px"><button class="primary" id="save">${t('Guardar')}</button></div>`;
+    document.getElementById('lang').value = s['ui.language'] || 'es';
+    $view.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sessionStorage.setItem('settingsTab', b.dataset.tab); route(); });
+    document.getElementById('auto').onchange = (e) => guard(async () => {
+      await api('/autostart', { method: 'PUT', body: { enabled: e.target.checked } }); toast(t('Guardado'));
+    });
+    document.getElementById('save').onclick = () => guard(async () => {
+      const root = val('root');
+      if (root !== s['archive.root'] && !confirm('¿Cambiar el directorio raíz a ' + root + '? Las fotos ya archivadas NO se mueven automáticamente.')) return;
+      await api('/settings', { method: 'PUT', body: {
+        'archive.root': root, 'server.name': val('name'), 'ui.language': val('lang'),
+        'integrity.enabled': String(chk('intOn')), 'integrity.intervalDays': val('intDays'),
+        'space.minFreeBytes': String(Math.round(Number(val('minFree')) * 1073741824)),
+        'space.marginPercent': val('margin'), 'upload.chunkSize': String(Math.round(Number(val('chunk')) * 1048576))
+      } });
+      I18N.lang = val('lang'); toast(t('Guardado')); applyNav(); route();
+    });
+  }
+};
+
+function val(id) { return document.getElementById(id).value.trim(); }
+function chk(id) { return document.getElementById(id).checked; }
+
+function deviceCard(d) {
+  return `<div class="card row" style="margin-bottom:8px"><div>
+      <div><span class="dot ${d.online ? 'on' : ''}"></span><b>${esc(d.name)}</b> <span class="muted">${esc(d.model || '')}</span>
+      ${d.revoked || !d.hasToken ? `<span class="badge warn">sin acceso</span>` : ''}</div>
+      <div class="muted">${d.assets.toLocaleString(I18N.lang)} ${t('archivos')} · ${bytes(d.bytes)} · Carpeta «${esc(d.folderName)}» · Visto: ${date(d.lastSeenAt)}</div></div>
+      <div class="actions"><button data-rename="${esc(d.id)}">${t('Renombrar')}</button>
+      ${d.hasToken && !d.revoked ? `<button class="danger" data-revoke="${esc(d.id)}">${t('Revocar acceso')}</button>` : ''}</div></div>`;
+}
+
+async function renderActivity(el, limit) {
+  const list = await api('/activity?limit=' + limit);
+  el.innerHTML = list.length ? `<table><tbody>${list.map(a => `<tr><td class="muted" style="white-space:nowrap">${date(a.ts)}</td>
+      <td><span class="badge ${a.level === 'ERROR' ? 'danger' : a.level === 'WARN' ? 'warn' : ''}">${esc(a.type)}</span></td><td>${esc(a.message)}</td></tr>`).join('')}</tbody></table>`
+    : `<span class="muted">Sin actividad todavía</span>`;
+}
+
+async function gallery(deviceId, folder, afterId, append) {
+  const box = document.getElementById('gallery');
+  const items = await api(`/assets?deviceId=${encodeURIComponent(deviceId)}&folder=${encodeURIComponent(folder)}&limit=120${afterId ? '&afterId=' + afterId : ''}`);
+  const html = items.map(a => `<figure data-id="${a.id}" title="${esc(a.originalName)} — ${bytes(a.size)}">
+      ${a.mediaType === 'video' ? `<div style="display:grid;place-items:center;height:100%">▶</div>` : `<img loading="lazy" src="/admin/api/assets/${a.id}/content" alt="">`}
+      <figcaption>${esc(a.originalName)}</figcaption></figure>`).join('');
+  if (!append) box.innerHTML = `<h2>${esc(folder)}</h2><div class="thumbs" id="thumbs"></div><div class="actions" style="margin-top:12px" id="more"></div>`;
+  document.getElementById('thumbs').insertAdjacentHTML('beforeend', html);
+  const more = document.getElementById('more');
+  more.innerHTML = items.length === 120 ? `<button>${t('Cargar más')}</button>` : '';
+  if (items.length === 120) more.firstChild.onclick = () => gallery(deviceId, folder, items[items.length - 1].id, true);
+  box.querySelectorAll('figure').forEach(f => f.onclick = () => guard(() => api('/open-folder', { method: 'POST', body: { assetId: f.dataset.id } })));
+}
+
+// ------------------------------------------------------------------ Enrutado
+
+function applyNav() {
+  document.querySelectorAll('.nav a[data-route]').forEach(a => {
+    if (!a.dataset.es) a.dataset.es = a.textContent;
+    a.textContent = t(a.dataset.es);
+  });
+}
+
+async function route(silent) {
+  timers.forEach(clearInterval); timers = [];
+  const path = (location.hash.replace(/^#/, '') || '/');
+  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.route === path));
+  const view = views[path] || views['/'];
+  try { await view(); if (!silent) $view.focus(); } catch (e) { $view.innerHTML = `<h1>Error</h1><div class="card">${esc(e.message)}</div>`; }
+}
+
+(async () => {
+  try { const s = await api('/settings'); I18N.lang = s['ui.language'] || 'es'; } catch (e) { /* idioma por defecto */ }
+  document.documentElement.lang = I18N.lang;
+  applyNav();
+  window.addEventListener('hashchange', () => route());
+  route();
+})();

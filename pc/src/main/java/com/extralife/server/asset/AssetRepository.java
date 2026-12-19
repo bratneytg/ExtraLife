@@ -1,0 +1,157 @@
+package com.extralife.server.asset;
+
+import com.extralife.server.storage.Manifest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+@Repository
+public class AssetRepository {
+
+    public record FolderStat(String deviceId, String folder, long count, long bytes, Long minTaken, Long maxTaken) {
+    }
+
+    private static final RowMapper<Asset> MAPPER = (rs, i) -> new Asset(
+            rs.getLong("id"), rs.getString("device_id"), rs.getString("sha256"), rs.getLong("size"),
+            rs.getString("mime_type"), rs.getString("media_type"), rs.getString("original_relative_path"),
+            rs.getString("original_name"), rs.getString("stored_rel_path"),
+            longOrNull(rs, "date_taken"), longOrNull(rs, "date_modified"), longOrNull(rs, "date_added"),
+            intOrNull(rs, "width"), intOrNull(rs, "height"), intOrNull(rs, "orientation"),
+            rs.getInt("favorite") != 0, longOrNull(rs, "media_store_id"), rs.getString("archived_at"),
+            rs.getString("last_verified_at"), rs.getString("verify_status"));
+
+    private final JdbcTemplate jdbc;
+
+    public AssetRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public long insert(String deviceId, Manifest m, String storedRelPath) {
+        jdbc.update("""
+                        INSERT INTO asset(device_id, sha256, size, mime_type, media_type, original_relative_path,
+                          original_name, stored_rel_path, date_taken, date_modified, date_added, width, height,
+                          orientation, favorite, media_store_id, archived_at, verify_status)
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'OK')
+                        ON CONFLICT(device_id, sha256) DO UPDATE SET stored_rel_path = excluded.stored_rel_path
+                        """,
+                deviceId, m.sha256(), m.size(), m.mimeType(), m.mediaType(), m.originalRelativePath(),
+                m.originalName(), storedRelPath, m.dateTaken(), m.dateModified(), m.dateAdded(), m.width(),
+                m.height(), m.orientation(), Boolean.TRUE.equals(m.favorite()) ? 1 : 0, m.mediaStoreId(),
+                m.archivedAt() == null ? java.time.Instant.now().toString() : m.archivedAt());
+        return jdbc.queryForObject("SELECT id FROM asset WHERE device_id = ? AND sha256 = ?", Long.class,
+                deviceId, m.sha256());
+    }
+
+    public Optional<Asset> findById(long id) {
+        return jdbc.query("SELECT * FROM asset WHERE id = ?", MAPPER, id).stream().findFirst();
+    }
+
+    public Optional<Asset> findByDeviceAndSha(String deviceId, String sha) {
+        return jdbc.query("SELECT * FROM asset WHERE device_id = ? AND sha256 = ?", MAPPER, deviceId, sha)
+                .stream().findFirst();
+    }
+
+    public List<String> existingShas(String deviceId, Collection<String> shas) {
+        List<String> out = new ArrayList<>();
+        List<String> list = new ArrayList<>(shas);
+        for (int from = 0; from < list.size(); from += 500) {
+            List<String> part = list.subList(from, Math.min(list.size(), from + 500));
+            String in = String.join(",", java.util.Collections.nCopies(part.size(), "?"));
+            List<Object> args = new ArrayList<>();
+            args.add(deviceId);
+            args.addAll(part);
+            out.addAll(jdbc.queryForList("SELECT sha256 FROM asset WHERE device_id = ? AND sha256 IN (" + in + ")",
+                    String.class, args.toArray()));
+        }
+        return out;
+    }
+
+    public List<Asset> search(String deviceId, String folder, Long from, Long to, Long afterId, int limit) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM asset WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        if (deviceId != null) {
+            sql.append(" AND device_id = ?");
+            args.add(deviceId);
+        }
+        if (folder != null && !folder.isBlank()) {
+            sql.append(" AND original_relative_path = ?");
+            args.add(folder.endsWith("/") ? folder : folder + "/");
+        }
+        if (from != null) {
+            sql.append(" AND date_taken >= ?");
+            args.add(from);
+        }
+        if (to != null) {
+            sql.append(" AND date_taken <= ?");
+            args.add(to);
+        }
+        if (afterId != null) {
+            sql.append(" AND id > ?");
+            args.add(afterId);
+        }
+        sql.append(" ORDER BY id LIMIT ?");
+        args.add(Math.max(1, Math.min(limit, 2000)));
+        return jdbc.query(sql.toString(), MAPPER, args.toArray());
+    }
+
+    public List<FolderStat> folders(String deviceId) {
+        String sql = "SELECT device_id, original_relative_path, COUNT(*) c, SUM(size) b, MIN(date_taken) mn, "
+                + "MAX(date_taken) mx FROM asset" + (deviceId == null ? "" : " WHERE device_id = ?")
+                + " GROUP BY device_id, original_relative_path ORDER BY original_relative_path";
+        RowMapper<FolderStat> m = (rs, i) -> new FolderStat(rs.getString(1), rs.getString(2), rs.getLong(3),
+                rs.getLong(4), longOrNull(rs, "mn"), longOrNull(rs, "mx"));
+        return deviceId == null ? jdbc.query(sql, m) : jdbc.query(sql, m, deviceId);
+    }
+
+    public long totalBytes() {
+        Long v = jdbc.queryForObject("SELECT COALESCE(SUM(size),0) FROM asset", Long.class);
+        return v == null ? 0 : v;
+    }
+
+    public long count() {
+        Long v = jdbc.queryForObject("SELECT COUNT(*) FROM asset", Long.class);
+        return v == null ? 0 : v;
+    }
+
+    public long countByDevice(String deviceId) {
+        Long v = jdbc.queryForObject("SELECT COUNT(*) FROM asset WHERE device_id = ?", Long.class, deviceId);
+        return v == null ? 0 : v;
+    }
+
+    public long bytesByDevice(String deviceId) {
+        Long v = jdbc.queryForObject("SELECT COALESCE(SUM(size),0) FROM asset WHERE device_id = ?", Long.class, deviceId);
+        return v == null ? 0 : v;
+    }
+
+    public void forEach(Consumer<Asset> consumer) {
+        jdbc.query("SELECT * FROM asset ORDER BY id", rs -> {
+            consumer.accept(MAPPER.mapRow(rs, 0));
+        });
+    }
+
+    public void markVerified(long id, String status, String at) {
+        jdbc.update("UPDATE asset SET verify_status = ?, last_verified_at = ? WHERE id = ?", status, at, id);
+    }
+
+    public void deleteAll() {
+        jdbc.update("DELETE FROM asset");
+    }
+
+    private static Long longOrNull(ResultSet rs, String col) throws SQLException {
+        long v = rs.getLong(col);
+        return rs.wasNull() ? null : v;
+    }
+
+    private static Integer intOrNull(ResultSet rs, String col) throws SQLException {
+        int v = rs.getInt(col);
+        return rs.wasNull() ? null : v;
+    }
+}
