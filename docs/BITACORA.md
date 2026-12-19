@@ -1,5 +1,39 @@
 # Bitácora de desarrollo
 
+## 2026-12-19 — Diseños a elegir, datos móviles, visor y editor (0.4.0)
+### Petición
+Interfaz más clara, parecida a la app Fotos de iPhone, sin el morado y naranja en letras y botones. Varios diseños de naturaleza distinta para elegir. Opción de datos móviles. Cámara como primera carpeta, luego Todas y después el resto de álbumes. En el visor: conmutar entre original y reducida, tamaño de ambas en la info, reproductor de vídeo propio y editor de fotos profesional.
+
+### Hecho
+- **Cinco diseños** (Ajustes → Apariencia, con miniatura real de cada uno):
+  - **Nítido** (predeterminado, estilo iPhone): blanco o negro según el sistema, azul del sistema, cuadrícula sin márgenes (2 dp), barra de pestañas clásica y cabeceras de grupo en mayúsculas grises.
+  - **Papel**: crema, serifa, tinta azul y fotos con marco blanco.
+  - **Grafito**: OLED, monocromo, barra flotante.
+  - **Terminal**: fósforo verde, monoespaciada y esquinas rectas.
+  - **Aurora**: el diseño anterior, con degradados y luces.
+  - Además: modo Sistema / Claro / Oscuro para Nítido y Aurora.
+  - Implementación: `LookSpec` (CompositionLocal) que leen los componentes (botón, barra, tarjetas, cuadrícula, baúl).
+- **Datos móviles** (Ajustes → Datos móviles):
+  - Para lo que inicias tú: activado por defecto. Si se desactiva, el trabajo exige una red no medida.
+  - Para el automático: equivale a «Solo con Wi-Fi» invertido.
+- **Carpetas**: Cámara (`DCIM/Camera/`) → Todas → el resto. La galería abre en Cámara; si no existe, en Todas. El estado se muestra en una sola línea discreta.
+- **Visor**:
+  - Selector «Original / Reducida». Si el original solo está en el PC, se descarga verificado al pedirlo.
+  - En la info: el original (tamaño, resolución, si está en el PC) y la copia reducida (tamaño, resolución y % del original).
+  - **Reproductor de vídeo integrado** (Media3/ExoPlayer, Apache 2.0). Los vídeos liberados se descargan del PC antes de reproducirse.
+- **Editor** (`edit/`):
+  - Ajustes de luz y color: exposición, brillo, contraste, luces, sombras, saturación, intensidad, calidez, tinte, nitidez (máscara de enfoque), viñeta y mate, más un **Auto** basado en el histograma.
+  - **10 filtros** con miniatura real.
+  - **Recorte** libre o 1:1, 4:3, 3:2, 16:9, 9:16 u original, con marco arrastrable y cuadrícula de tercios. Giro de 90°, volteo y enderezado de ±45° con zoom automático para no dejar esquinas vacías.
+  - Mantener pulsado para **comparar**.
+  - La vista previa (≈1600 px) y la exportación comparten el mismo procesado.
+  - **Guardado como copia** «<nombre>_editada.jpg» a resolución completa, junto al original (o en Imágenes/<álbum>). JPEG 95, con la misma fecha de captura y copiando el EXIF (fecha, cámara, objetivo, exposición, GPS). **El original nunca se modifica.** Procesado por bandas de 256 filas y `largeHeap` para fotos de 50 MP.
+- **Instalación sin cable**: el APK se envía al móvil por **Taildrop**, dentro de la red Tailscale y cifrado, sin servidores de terceros ni cambios en el cortafuegos.
+
+### Verificado / pendiente
+- Compilan debug y release (R8) y pasan las pruebas unitarias. CI en verde tras el push.
+- ❌ Sin probar en el móvil: el usuario está fuera de casa. Pendiente revisar los cinco diseños, el editor (sobre todo la memoria al guardar fotos de 50 MP) y el reproductor.
+
 ## 2026-12-19 — Primera migración real (Pixel 8 Pro → PC por Tailscale)
 - Servidor instalado con `install-windows.ps1` en `%LOCALAPPDATA%\Programs\ExtraLife`, raíz `C:\ExtraLife\Archivo`.
 - **Red**: el móvil estaba con 5G (Wi-Fi apagada) y la Wi-Fi del PC está como red **pública** en Windows, así que el cortafuegos bloquea ExtraLife en la LAN. Solución elegida: **Tailscale en el móvil** (100.99.225.113:8443 alcanzable).

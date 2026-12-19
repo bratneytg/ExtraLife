@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — 2026-12-19
+- Cinco diseños a elegir: Nítido (estilo iPhone, predeterminado), Papel, Grafito, Terminal y Aurora; modo claro/oscuro
+- Datos móviles configurables (manual y automático)
+- Galería: Cámara primero, luego Todas y los demás álbumes
+- Visor: conmutar original/reducida, tamaños de ambas versiones en la info, reproductor de vídeo integrado
+- Editor de fotos: ajustes de luz y color, Auto, filtros, recorte con proporciones, giro, volteo y enderezado; guarda una copia con EXIF
+
 ## 0.3.0 — 2026-12-19
 - Icono nuevo: baúl artístico abierto con fotos, luz y destellos (adaptativo, monocromo, panel del PC y bandeja)
 - Rediseño visual: tema de marca violeta/magenta/oro, modo oscuro «medianoche», formas más redondeadas
