@@ -1,6 +1,6 @@
 # Bitácora de desarrollo
 
-## 2026-12-19 — Cierres, copia de una foto al PC y «Atrás» en la selección (0.4.1)
+## 2026-12-19 — Cierres, copia de una foto al PC y «Atrás» en la selección (0.4.1–0.4.2)
 ### Petición
 La app falla y se cierra a menudo. Opción dentro de la foto para hacer la copia en el PC. Al tocar «Atrás» con fotos seleccionadas, quitar la selección en lugar de cerrar la app.
 
@@ -12,8 +12,7 @@ La app falla y se cierra a menudo. Opción dentro de la foto para hacer la copia
 - **Galería**: «Atrás» con selección activa quita la selección.
 - `versionCode` 2, `versionName` 0.4.1. CI publica el APK en la release `apk-latest` (enlace fijo).
 
-### Pendiente
-- ❌ No se ha podido reproducir el cierre: falta la traza del móvil. Con esta versión, el primer cierre deja el informe listo para compartir.
+- **Causa del cierre encontrada** con el informe del Pixel 8 Pro (Android 17): al deseleccionar una foto, la esquina de la celda se anima con un muelle con rebote de 18 dp a `cellCorner`. En Nítido es 0 dp, así que el rebote pasaba por debajo de 0 y `RoundedCornerShape` lanzaba «Corner size in Px can't be negative». Ahora el radio se limita a ≥ 0 (0.4.2).
 
 ## 2026-12-19 — Diseños a elegir, datos móviles, visor y editor (0.4.0)
 ### Petición

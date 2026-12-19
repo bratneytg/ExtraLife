@@ -305,7 +305,7 @@ private fun PhotoCell(
                 .fillMaxSize()
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .sharedPhoto(item.id)
-                .clip(RoundedCornerShape(corner)),
+                .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp))),
         )
         AnimatedVisibility(selecting, Modifier.align(Alignment.TopStart).padding(8.dp),
             enter = scaleIn(Motion.bouncy()) + fadeIn(), exit = scaleOut() + fadeOut()) {
