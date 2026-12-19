@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — 2026-12-19
+- Icono nuevo: baúl artístico abierto con fotos, luz y destellos (adaptativo, monocromo, panel del PC y bandeja)
+- Rediseño visual: tema de marca violeta/magenta/oro, modo oscuro «medianoche», formas más redondeadas
+- Transiciones: elemento compartido galería → visor, fundidos con escala entre pestañas, detalle desde abajo
+- Efectos: baúl animado, fondo aurora, barra de navegación flotante, píldora de transferencia, tarjetas con brillo, contador animado
+- Visor: deslizar hacia abajo para cerrar, zoom animado, controles animados
+- Build release optimizada (R8, reducción de recursos, perfiles de arranque): 4,2 MB
+
 ## 0.2.0 — 2026-12-19
 ### App Android
 - Se abre como una galería normal (fotos y vídeos), con visor a pantalla completa (deslizar, zoom, compartir, info)

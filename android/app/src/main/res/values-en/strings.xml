@@ -40,6 +40,9 @@
     <string name="test_connection">Test connection</string>
     <string name="restore_start">Restore</string>
     <string name="photos_title">Photos</string>
+    <string name="welcome_tagline">The chest where your memories live forever</string>
+    <string name="free_short">Free up</string>
+    <string name="transfer_pill">Transferring · %1$d pending</string>
     <string name="connect_title">Connect your personal cloud</string>
     <string name="connect_now">Connect now</string>
     <string name="connect_later">Later</string>

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -120,6 +121,7 @@ fun RecoveryScreen(vm: MainViewModel, onPair: () -> Unit) {
         ui.restoreProgress?.let { Text(it, Modifier.padding(horizontal = 16.dp)) }
         Text(stringResource(R.string.restore_limits), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.foundation.layout.Spacer(Modifier.height(com.extralife.app.ui.components.LocalBottomInset.current))
     }
 
     ui.restorePlan?.let { plan ->

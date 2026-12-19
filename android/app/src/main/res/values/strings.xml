@@ -28,6 +28,9 @@
     <string name="welcome_title">Tus fotos</string>
     <string name="welcome_text">Para ver tu galería, ExtraLife necesita acceso a tus fotos y vídeos. Nada sale del teléfono hasta que tú conectes tu PC.</string>
     <string name="photos_title">Fotos</string>
+    <string name="welcome_tagline">El baúl donde tus recuerdos viven para siempre</string>
+    <string name="free_short">Liberar</string>
+    <string name="transfer_pill">Transfiriendo · %1$d pendientes</string>
 
     <!-- Conectar el PC («tu nube») -->
     <string name="connect_title">Conecta tu nube personal</string>

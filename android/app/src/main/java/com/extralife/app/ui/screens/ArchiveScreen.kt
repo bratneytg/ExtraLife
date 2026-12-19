@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -93,9 +94,25 @@ fun ArchiveScreen(vm: MainViewModel, onFree: () -> Unit, onConnect: () -> Unit, 
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TopAppBar(title = { Text(stringResource(R.string.tab_archive)) })
-        Text(stringResource(R.string.archive_intro), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TopAppBar(title = { Text(stringResource(R.string.tab_archive), style = MaterialTheme.typography.headlineMedium) },
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
+        // Héroe: espacio liberado con contador animado
+        val freedAnim by androidx.compose.animation.core.animateFloatAsState(
+            s.freedBytesTotal.toFloat(), androidx.compose.animation.core.tween(1200, easing = com.extralife.app.ui.theme.Motion.EmphasizedDecelerate),
+            label = "freed")
+        com.extralife.app.ui.components.GlowCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.stat_freed), style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(bytes(freedAnim.toLong()),
+                        style = MaterialTheme.typography.displaySmall.copy(brush = com.extralife.app.ui.theme.Brand.gradient))
+                    Text(stringResource(R.string.archive_intro), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                com.extralife.app.ui.components.ChestHero(64.dp, framed = false)
+            }
+        }
         if (!hasLocation) {
             Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,6 +186,7 @@ fun ArchiveScreen(vm: MainViewModel, onFree: () -> Unit, onConnect: () -> Unit, 
                 if (pending.isNotEmpty()) OutlinedButton(onClick = { vm.cancelPending() }) { Text(stringResource(R.string.cancel_queue)) }
             }
         }
+        androidx.compose.foundation.layout.Spacer(Modifier.height(com.extralife.app.ui.components.LocalBottomInset.current))
     }
 
     if (showRange) {

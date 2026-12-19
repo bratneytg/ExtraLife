@@ -4,6 +4,8 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,21 +48,24 @@ fun PairScreen(vm: MainViewModel, onDone: () -> Unit, onSkip: () -> Unit) {
     }
     val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { launchScan() }
 
+    com.extralife.app.ui.components.AuroraBackground(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), .7f) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
+        Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
-        Icon(Icons.Outlined.QrCodeScanner, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(stringResource(R.string.pair_title), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.pair_steps), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-        Button(enabled = ui.busy == null, onClick = {
-            val wanted = buildList {
-                add(Manifest.permission.ACCESS_MEDIA_LOCATION)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-            }.toTypedArray()
-            perms.launch(wanted)
-        }) { Text(stringResource(R.string.pair_scan)) }
+        com.extralife.app.ui.components.ChestHero(120.dp)
+        Text(stringResource(R.string.pair_title), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.pair_steps), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        com.extralife.app.ui.components.GradientButton(stringResource(R.string.pair_scan), enabled = ui.busy == null,
+            icon = Icons.Outlined.QrCodeScanner, onClick = {
+                val wanted = buildList {
+                    add(Manifest.permission.ACCESS_MEDIA_LOCATION)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+                }.toTypedArray()
+                perms.launch(wanted)
+            })
         if (pairing != null) {
             Text(stringResource(R.string.paired_with, pairing!!.serverName), color = MaterialTheme.colorScheme.primary)
             TextButton(onClick = onDone) { Text(stringResource(R.string.go_gallery)) }
@@ -69,5 +74,6 @@ fun PairScreen(vm: MainViewModel, onDone: () -> Unit, onSkip: () -> Unit) {
         }
         Text(stringResource(R.string.pair_privacy), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     }
 }

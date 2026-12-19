@@ -39,9 +39,9 @@ $env:JAVA_HOME = "$env:USERPROFILE\.jdks\jbr-21.0.11"
 .\gradlew.bat assembleDebug testDebugUnitTest
 ```
 
-Para instalarla:
+Para instalarla (usa la **release**: es la fluida, a 60/120 fps; la debug es lenta por diseño):
 1. En el móvil activa **Opciones de desarrollador → Depuración USB** (o depuración inalámbrica).
-2. Ejecuta `adb install -r app\build\outputs\apk\debug\app-debug.apk`.
+2. Compila con `.\gradlew.bat assembleRelease` y ejecuta `adb install -r app\build\outputs\apk\release\app-release.apk`.
 3. También puedes copiar el APK al móvil e instalarlo a mano, permitiendo «instalar apps desconocidas».
 
 El APK va firmado con `app/debug.keystore`, incluido en el repositorio. Así las actualizaciones se instalan encima sin perder la vinculación, compiles donde compiles.

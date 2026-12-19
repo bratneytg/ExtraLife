@@ -1,5 +1,27 @@
 package com.extralife.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.extralife.app.ui.components.AuroraBackground
+import com.extralife.app.ui.components.ChestHero
+import com.extralife.app.ui.components.GradientButton
+import com.extralife.app.ui.theme.Brand
+import com.extralife.app.ui.theme.Motion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,15 +64,29 @@ import com.extralife.app.ui.MainViewModel
 /** Primera pantalla: solo pide acceso a las fotos, como cualquier galería. */
 @Composable
 fun OnboardingScreen(onRequest: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-    ) {
-        Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(80.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(stringResource(R.string.welcome_title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        Text(stringResource(R.string.welcome_text), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = onRequest) { Text(stringResource(R.string.grant_gallery)) }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    AuroraBackground(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), intensity = .9f) {
+        Column(
+            Modifier.fillMaxSize().systemBarsPadding().padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+        ) {
+            AnimatedVisibility(shown, enter = scaleIn(tween(700, easing = Motion.EmphasizedDecelerate), initialScale = .6f) + fadeIn(tween(700))) {
+                ChestHero(168.dp)
+            }
+            AnimatedVisibility(shown, enter = fadeIn(tween(600, delayMillis = 250)) + slideInVertically(tween(600, 250, Motion.EmphasizedDecelerate)) { it / 2 }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall.copy(brush = Brand.gradient))
+                    Text(stringResource(R.string.welcome_tagline), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.welcome_text), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            AnimatedVisibility(shown, enter = fadeIn(tween(500, delayMillis = 500)) + scaleIn(tween(500, 500, Motion.EmphasizedDecelerate), initialScale = .85f)) {
+                GradientButton(stringResource(R.string.grant_gallery), onRequest, icon = Icons.Outlined.PhotoLibrary)
+            }
+        }
     }
 }
 
@@ -59,17 +95,16 @@ fun OnboardingScreen(onRequest: () -> Unit) {
 @Composable
 fun ConnectPcSheet(onConnect: () -> Unit, onLater: () -> Unit, onNever: () -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onLater, sheetState = state) {
+    ModalBottomSheet(onDismissRequest = onLater, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Icon(Icons.Outlined.Computer, null, Modifier.size(48.dp).align(Alignment.CenterHorizontally),
-                tint = MaterialTheme.colorScheme.primary)
+            ChestHero(104.dp, Modifier.align(Alignment.CenterHorizontally))
             Text(stringResource(R.string.connect_title), style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Benefit(Icons.Outlined.Savings, stringResource(R.string.connect_benefit_space))
             Benefit(Icons.Outlined.Lock, stringResource(R.string.connect_benefit_private))
             Benefit(Icons.Outlined.Computer, stringResource(R.string.connect_benefit_restore))
-            Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.connect_now)) }
+            GradientButton(stringResource(R.string.connect_now), onConnect, Modifier.fillMaxWidth())
             OutlinedButton(onClick = onLater, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.connect_later)) }
             TextButton(onClick = onNever, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.connect_never)) }
             Text(stringResource(R.string.connect_never_note), style = MaterialTheme.typography.bodySmall,
@@ -80,8 +115,10 @@ fun ConnectPcSheet(onConnect: () -> Unit, onLater: () -> Unit, onNever: () -> Un
 
 @Composable
 private fun Benefit(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.secondary)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(Brand.gradient), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        }
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }

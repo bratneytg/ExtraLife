@@ -1,5 +1,39 @@
 # Bitácora de desarrollo
 
+## 2026-12-19 — Rediseño visual e icono del baúl (rama `feature/galeria-y-segundo-plano`)
+
+### Icono
+- **Baúl artístico abierto**: madera anaranjada, herrajes y cerradura dorados, dos fotos que asoman, rayos de luz y destellos, sobre un degradado violeta medianoche → magenta con un halo cálido.
+- Fuente en `docs/assets/icon.svg`. Icono adaptativo de Android en vectores (`ic_launcher_background` / `_foreground`) más una versión **monocroma** para los iconos temáticos de Android 13+.
+- El mismo icono en el panel del PC (favicon y marca) y una versión simplificada para la bandeja del sistema.
+
+### Lenguaje visual
+- **Tema de marca** (`ui/theme/Theme.kt`): violeta, magenta y oro, sacados del icono. El modo oscuro es un «medianoche» muy profundo para lucir las fotos. Esquinas más redondeadas (18–34 dp), tipografía con más peso en los títulos y curvas de movimiento *emphasized* de Material 3.
+- **Efectos** (`ui/components/Fx.kt`):
+  - `ChestHero`: el baúl flota, el halo late y los destellos orbitan.
+  - `AuroraBackground`: manchas de luz que derivan lentamente.
+  - `GradientButton`: botón con degradado y escala al pulsar.
+  - `FloatingNavBar`: barra flotante en píldora; la etiqueta del elegido se despliega con un muelle.
+  - `TransferPill`: anillo giratorio mientras hay transferencias.
+  - `GlowCard`: tarjeta con borde de degradado.
+- **Transiciones**:
+  - Entre pestañas: fundido con leve escala. Pantallas de detalle: suben desde abajo.
+  - **Elemento compartido galería → visor**: la miniatura vuela y se expande a pantalla completa, y vuelve al cerrar.
+  - **Galería**: cabecera grande que se pliega al desplazarte, aurora detrás, celdas redondeadas con escala al pulsar, selección con muelle (la celda se contrae y aparece el check), `animateItem` al reordenar y tarjetas contextuales que se despliegan.
+  - **Visor**: deslizar hacia abajo para cerrar (la foto se encoge y el fondo se aclara), doble toque con zoom animado y controles que entran y salen deslizando.
+  - **Bienvenida, sugerencia y vinculación**: aparición escalonada (baúl → texto → botón).
+  - **Archivar**: contador animado del espacio liberado con texto en degradado.
+
+### Rendimiento (objetivo: 60 fps o más; el Pixel 8 Pro va a 120 Hz)
+- Las animaciones continuas solo tocan la capa gráfica o el dibujo (`graphicsLayer`, `drawBehind`, `Canvas`), sin recomponer.
+- Claves estables y `contentType` en la cuadrícula; Coil pide miniaturas al tamaño de la celda.
+- **Build release con R8 y reducción de recursos**: 4,2 MB frente a 63,6 MB de la debug. Además `profileinstaller` para los perfiles de arranque de Compose.
+- ⚠️ La build **debug** de Compose es mucho más lenta por diseño. Para juzgar la fluidez hay que instalar `app-release.apk`.
+
+### Verificado / pendiente
+- Compilan `assembleDebug` y `assembleRelease`, y pasan las pruebas. El servidor compila y pasa sus pruebas.
+- ❌ Sin probar en el dispositivo (el Pixel no está conectado). Pendiente revisar en pantalla las transiciones y la build release con R8.
+
 ## 2026-12-19 — App como galería normal y transferencias en segundo plano (rama `feature/galeria-y-segundo-plano`)
 
 ### Petición

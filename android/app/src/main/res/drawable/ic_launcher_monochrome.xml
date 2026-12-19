@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono temático (Material You): silueta del baúl abierto con una foto -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:rotation="-10" android:pivotX="54" android:pivotY="46">
+        <path android:pathData="M33,46L33,37Q54,25 75,37L75,46Z" android:fillColor="#FFFFFFFF" />
+    </group>
+    <group android:rotation="-12" android:pivotX="52" android:pivotY="44">
+        <path android:pathData="M44,32h16v20h-16z" android:fillColor="#FFFFFFFF" />
+    </group>
+    <path android:pathData="M37,53h34a5,5 0,0 1,5 5v16a5,5 0,0 1,-5 5h-34a5,5 0,0 1,-5 -5v-16a5,5 0,0 1,5 -5z
+        M54,62m-2.4,0a2.4,2.4 0,1 0,4.8 0a2.4,2.4 0,1 0,-4.8 0
+        M52.6,63.5L55.4,63.5L56,69L52,69Z"
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd" />
+</vector>

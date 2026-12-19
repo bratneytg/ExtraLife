@@ -2,6 +2,21 @@ package com.extralife.app.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.positionChange
+import com.extralife.app.ui.components.sharedPhoto
+import com.extralife.app.ui.theme.Motion
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -75,20 +90,27 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
     val originals = remember { mutableStateMapOf<Long, File>() }
     val ctx = LocalContext.current
     val current = items.getOrNull(pager.currentPage) ?: return
+    var dismiss by remember { mutableFloatStateOf(0f) } // 0..1 mientras se arrastra hacia abajo para cerrar
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id }) { page ->
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 1f - dismiss * .85f)) }) {
+        HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id }, beyondViewportPageCount = 1) { page ->
             val item = items[page]
-            ZoomableMedia(item, originals[item.id], onTap = { chrome = !chrome }, onPlay = {
-                item.uri?.let { u ->
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).setDataAndType(Uri.parse(u), item.mimeType ?: "video/*")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                }
-            })
+            ZoomableMedia(item, originals[item.id], onTap = { chrome = !chrome },
+                onDrag = { dismiss = it }, onDismiss = onBack,
+                onPlay = {
+                    item.uri?.let { u ->
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).setDataAndType(Uri.parse(u), item.mimeType ?: "video/*")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    }
+                })
         }
-        if (chrome) {
+        AnimatedVisibility(chrome && dismiss == 0f, Modifier.align(Alignment.TopCenter),
+            enter = fadeIn(tween(Motion.DURATION)) + slideInVertically(tween(Motion.DURATION, easing = Motion.EmphasizedDecelerate)) { -it },
+            exit = fadeOut(tween(160)) + slideOutVertically(tween(Motion.DURATION)) { -it }) {
             Row(
-                Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .45f)).statusBarsPadding().padding(4.dp),
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .65f), Color.Transparent)))
+                    .statusBarsPadding().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White) }
@@ -98,9 +120,14 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                 }
                 StateBadge(current.state, Modifier.padding(end = 12.dp))
             }
+        }
+        AnimatedVisibility(chrome && dismiss == 0f, Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(Motion.DURATION)) + slideInVertically(tween(Motion.DURATION, easing = Motion.EmphasizedDecelerate)) { it },
+            exit = fadeOut(tween(160)) + slideOutVertically(tween(Motion.DURATION)) { it }) {
             Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = .45f))
-                    .navigationBarsPadding().padding(vertical = 6.dp),
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .7f))))
+                    .navigationBarsPadding().padding(top = 28.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 ViewerAction(Icons.Outlined.Share, stringResource(R.string.share)) {
@@ -147,32 +174,66 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
     }
 }
 
+/**
+ * Foto con zoom (pellizco y doble toque animado) y «deslizar hacia abajo para cerrar».
+ * Con escala 1 y un dedo, el gesto horizontal pasa al paginador; el vertical cierra el visor.
+ */
 @Composable
-private fun ZoomableMedia(item: MediaItem, original: File?, onTap: () -> Unit, onPlay: () -> Unit) {
-    var scale by remember(item.id) { mutableFloatStateOf(1f) }
+private fun ZoomableMedia(
+    item: MediaItem, original: File?, onTap: () -> Unit, onDrag: (Float) -> Unit, onDismiss: () -> Unit, onPlay: () -> Unit,
+) {
+    val scale = remember(item.id) { Animatable(1f) }
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
+    val dragY = remember(item.id) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
     val model: Any? = original ?: item.uri ?: item.thumbPath?.let(::File)
     Box(
         Modifier.fillMaxSize()
             .pointerInput(item.id) {
                 detectTapGestures(
                     onTap = { onTap() },
-                    onDoubleTap = { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f },
+                    onDoubleTap = {
+                        scope.launch {
+                            if (scale.value > 1f) { offset = Offset.Zero; scale.animateTo(1f, Motion.snappy()) }
+                            else scale.animateTo(2.5f, Motion.bouncy())
+                        }
+                    },
                 )
             }
             .pointerInput(item.id) {
-                // Solo consume el gesto con dos dedos o con zoom activo: con escala 1 y un dedo,
-                // el deslizamiento horizontal pasa a la foto siguiente.
+                val dismissPx = 140.dp.toPx()
+                val fullPx = size.height * .6f
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    var vertical = false
+                    var totalX = 0f
+                    var totalY = 0f
                     do {
                         val event = awaitPointerEvent()
-                        if (event.changes.size > 1 || scale > 1f) {
-                            scale = (scale * event.calculateZoom()).coerceIn(1f, 6f)
-                            offset = if (scale == 1f) Offset.Zero else offset + event.calculatePan()
+                        if (event.changes.size > 1 || scale.value > 1f) {
+                            val z = (scale.value * event.calculateZoom()).coerceIn(1f, 6f)
+                            scope.launch { scale.snapTo(z) }
+                            offset = if (z == 1f) Offset.Zero else offset + event.calculatePan()
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        } else if (event.changes.size == 1 && !event.changes[0].isConsumed) {
+                            val c = event.changes[0]
+                            val d = c.positionChange()
+                            totalX += d.x; totalY += d.y
+                            if (!vertical && totalY > viewConfiguration.touchSlop && abs(totalY) > abs(totalX) * 1.4f) vertical = true
+                            if (vertical) {
+                                val v = (dragY.value + d.y).coerceAtLeast(0f)
+                                scope.launch { dragY.snapTo(v) }
+                                onDrag((v / fullPx).coerceIn(0f, 1f))
+                                c.consume()
+                            }
                         }
                     } while (event.changes.any { it.pressed })
+                    if (vertical) {
+                        if (dragY.value > dismissPx) onDismiss()
+                        else scope.launch {
+                            dragY.animateTo(0f, Motion.bouncy()) { onDrag((value / fullPx).coerceIn(0f, 1f)) }
+                        }
+                    }
                 }
             },
         contentAlignment = Alignment.Center,
@@ -180,9 +241,14 @@ private fun ZoomableMedia(item: MediaItem, original: File?, onTap: () -> Unit, o
         if (model != null) {
             AsyncImage(
                 model, item.displayName, contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y
-                },
+                modifier = Modifier.fillMaxSize()
+                    .sharedPhoto(item.id)
+                    .graphicsLayer {
+                        val drag = dragY.value
+                        val shrink = 1f - (drag / (size.height * 2f)).coerceIn(0f, .35f)
+                        scaleX = scale.value * shrink; scaleY = scale.value * shrink
+                        translationX = offset.x; translationY = offset.y + drag
+                    },
             )
         }
         if (item.mediaType == "video") {
