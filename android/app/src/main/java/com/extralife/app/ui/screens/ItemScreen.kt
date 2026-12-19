@@ -41,6 +41,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Restore
@@ -108,11 +109,12 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
 
     Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 1f - dismiss * .85f)) }) {
         androidx.compose.runtime.LaunchedEffect(pager.currentPage) { playing = null }
-        HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id }, beyondViewportPageCount = 1) { page ->
-            val item = items[page]
+        HorizontalPager(pager, Modifier.fillMaxSize(), key = { items.getOrNull(it)?.id ?: -it.toLong() }, beyondViewportPageCount = 1) { page ->
+            val item = items.getOrNull(page) ?: return@HorizontalPager
             if (item.mediaType == "video" && playing == item.id && page == pager.currentPage) {
                 // Reproductor integrado: el vídeo se ve sin salir de la app
-                VideoPlayer(originals[item.id]?.let { Uri.fromFile(it) } ?: Uri.parse(item.uri!!), onControls = { chrome = it })
+                val videoUri = originals[item.id]?.let { Uri.fromFile(it) } ?: item.uri?.let(Uri::parse)
+                if (videoUri != null) VideoPlayer(videoUri, onControls = { chrome = it })
             } else {
                 ZoomableMedia(item, modelFor(item), onTap = { chrome = !chrome },
                     onDrag = { dismiss = it }, onDismiss = onBack, onPlay = { play(item) })
@@ -161,6 +163,12 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                     }, null))
                 }
                 ViewerAction(Icons.Outlined.Info, stringResource(R.string.info)) { showInfo = true }
+                // Copia de seguridad de esta foto o vídeo en el almacenamiento del PC
+                if (current.uri != null && (current.state == ItemState.LOCAL || current.state == ItemState.FAILED)) {
+                    ViewerAction(Icons.Outlined.CloudUpload, stringResource(R.string.backup_to_pc)) {
+                        if (pairing == null) onConnect() else vm.backupOne(current)
+                    }
+                }
                 if (current.mediaType == "image" && (current.uri != null || current.remoteAssetId != null)) {
                     ViewerAction(Icons.Outlined.Tune, stringResource(R.string.edit)) { onEdit(current.id) }
                 }

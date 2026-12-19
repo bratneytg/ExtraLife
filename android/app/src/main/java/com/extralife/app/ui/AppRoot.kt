@@ -134,6 +134,9 @@ fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
         }
     }
 
+    // Si la app se cerró por un error la última vez, se muestra para poder enviarlo.
+    CrashReportDialog()
+
     // 1) Única pantalla previa: el acceso a las fotos (como cualquier galería).
     if (access == MediaAccess.NONE) {
         OnboardingScreen(onRequest = {

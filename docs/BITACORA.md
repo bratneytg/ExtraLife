@@ -1,5 +1,20 @@
 # Bitácora de desarrollo
 
+## 2026-12-19 — Cierres, copia de una foto al PC y «Atrás» en la selección (0.4.1)
+### Petición
+La app falla y se cierra a menudo. Opción dentro de la foto para hacer la copia en el PC. Al tocar «Atrás» con fotos seleccionadas, quitar la selección en lugar de cerrar la app.
+
+### Hecho
+- **Registro de fallos** (`CrashLog`): si la app se cierra por un error, la traza (versión, móvil, Android) se guarda y al volver a abrirla aparece un diálogo para **compartirla**. La build release ya no ofusca nombres y conserva los números de línea, así que la traza se puede leer.
+- Las tareas en segundo plano (ámbito de la app y del ViewModel) ya **no cierran la app** si fallan: el error se registra y se muestra como aviso. `launchBusy` también captura errores de memoria.
+- Visor más robusto cuando la lista cambia mientras está abierto (escaneo al volver a la app, foto editada nueva): sin índices fuera de rango ni `uri!!` en el reproductor. Miniaturas remotas: un fallo de red ya no corta el bucle.
+- **Visor → «Copia en el PC»** para fotos y vídeos solo locales (o con fallo): comprueba el permiso de ubicación y el espacio del PC, encola ese elemento y lo sube en segundo plano. Sin PC vinculado, abre la vinculación.
+- **Galería**: «Atrás» con selección activa quita la selección.
+- `versionCode` 2, `versionName` 0.4.1. CI publica el APK en la release `apk-latest` (enlace fijo).
+
+### Pendiente
+- ❌ No se ha podido reproducir el cierre: falta la traza del móvil. Con esta versión, el primer cierre deja el informe listo para compartir.
+
 ## 2026-12-19 — Diseños a elegir, datos móviles, visor y editor (0.4.0)
 ### Petición
 Interfaz más clara, parecida a la app Fotos de iPhone, sin el morado y naranja en letras y botones. Varios diseños de naturaleza distinta para elegir. Opción de datos móviles. Cámara como primera carpeta, luego Todas y después el resto de álbumes. En el visor: conmutar entre original y reducida, tamaño de ambas en la info, reproductor de vídeo propio y editor de fotos profesional.

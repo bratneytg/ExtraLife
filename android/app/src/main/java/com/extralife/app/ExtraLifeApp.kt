@@ -30,7 +30,8 @@ class AppGraph(app: Application) {
     val engine = ArchiveEngine(db.media(), db.activity(), api, io, settings)
     val restorer = Restorer(app, api, db.media(), db.activity(), io)
     val editIo = com.extralife.app.edit.EditIo(app, io, restorer)
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default +
+        kotlinx.coroutines.CoroutineExceptionHandler { _, e -> CrashLog.nonFatal(app, "tarea en segundo plano", e) })
 }
 
 class ExtraLifeApp : Application(), Configuration.Provider, coil.ImageLoaderFactory {
@@ -52,6 +53,7 @@ class ExtraLifeApp : Application(), Configuration.Provider, coil.ImageLoaderFact
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         graph = AppGraph(this)
         Notifications.createChannels(this)
         // Reprograma el escaneo periódico cuando cambian los ajustes de automatización.

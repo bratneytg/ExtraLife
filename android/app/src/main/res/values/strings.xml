@@ -291,4 +291,13 @@
     <string name="ed_3_2">3:2</string>
     <string name="ed_16_9">16:9</string>
     <string name="ed_9_16">9:16</string>
+    <string name="backup_to_pc">Copia en el PC</string>
+    <string name="backup_checking">Comprobando el espacio del PC…</string>
+    <string name="backup_started">Copiando al PC en segundo plano: %1$s</string>
+    <string name="backup_already">Este elemento ya está en el PC o en cola</string>
+    <string name="backup_no_space">El PC no tiene espacio suficiente</string>
+    <string name="backup_need_location">Concede el permiso «Ubicación de fotos»: sin él Android quita el GPS y la copia no sería idéntica.</string>
+    <string name="crash_title">La app se cerró por un error</string>
+    <string name="crash_body">Pulsa Compartir y envía este informe para poder arreglarlo.</string>
+    <string name="crash_close">Cerrar</string>
 </resources>

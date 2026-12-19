@@ -66,6 +66,10 @@ data class UiState(
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val g = (app as ExtraLifeApp).graph
+    private val safe = kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+        com.extralife.app.CrashLog.nonFatal(app, "pantalla", e)
+        _ui.update { it.copy(message = e.message ?: e.toString()) }
+    }
     private val dao = g.db.media()
 
     private val _ui = MutableStateFlow(UiState())
@@ -79,7 +83,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         // Reanudar transferencias que quedaron en cola (app actualizada, reinicio, trabajo cancelado por el sistema…)
-        viewModelScope.launch {
+        viewModelScope.launch(safe) {
             if (_pairing.value != null && dao.pendingTransfers() > 0) Transfers.start(getApplication(), userInitiated = true)
         }
     }
@@ -96,11 +100,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toast(msg: String?) = _ui.update { it.copy(message = msg) }
     fun consumeRoute() = _ui.update { it.copy(route = null) }
 
-    private fun launchBusy(label: String, block: suspend () -> Unit) = viewModelScope.launch {
+    private fun launchBusy(label: String, block: suspend () -> Unit) = viewModelScope.launch(safe) {
         _ui.update { it.copy(busy = label) }
         try {
             block()
-        } catch (e: Exception) {
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            if (e !is Exception) com.extralife.app.CrashLog.nonFatal(getApplication(), label, e)
             _ui.update { it.copy(message = e.message ?: e.toString()) }
         } finally {
             _ui.update { it.copy(busy = null) }
@@ -119,7 +126,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         WorkScheduler.scanNow(getApplication())
     }
 
-    fun refreshServer(force: Boolean = false) = viewModelScope.launch {
+    fun refreshServer(force: Boolean = false) = viewModelScope.launch(safe) {
         if (_pairing.value == null) return@launch
         try {
             if (force) g.api.invalidate()
@@ -184,7 +191,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissPreview() = _ui.update { it.copy(preview = null) }
 
-    fun confirmArchive() = viewModelScope.launch {
+    fun confirmArchive() = viewModelScope.launch(safe) {
         val p = _ui.value.preview ?: return@launch
         if (!p.allowed) return@launch
         dao.queue(p.items.map { it.id })
@@ -206,7 +213,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else MediaStore.createDeleteRequest(resolver, uris)
     }
 
-    fun onDeleteConfirmed(items: List<MediaItem>) = viewModelScope.launch {
+    fun onDeleteConfirmed(items: List<MediaItem>) = viewModelScope.launch(safe) {
         var bytes = 0L
         for (i in items) {
             dao.update(i.copy(state = ItemState.FREED, mediaStoreId = null, uri = null))
@@ -222,6 +229,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun downloadOriginal(item: MediaItem, onReady: (java.io.File) -> Unit) = launchBusy("Descargando original…") {
         val f = g.restorer.download(item.remoteAssetId!!, item.sha256!!, item.size)
         onReady(f)
+    }
+
+    /** Copia de seguridad de una sola foto o vídeo en el PC (desde el visor). Comprueba antes el espacio del PC. */
+    fun backupOne(item: MediaItem) = launchBusy(getApplication<Application>().getString(R.string.backup_checking)) {
+        val res = getApplication<Application>()
+        if (!g.io.hasMediaLocation()) {
+            _ui.update { it.copy(message = res.getString(R.string.backup_need_location)) }
+            return@launchBusy
+        }
+        val fresh = dao.get(item.id) ?: item
+        if (fresh.state != ItemState.LOCAL && fresh.state != ItemState.FAILED) {
+            _ui.update { it.copy(message = res.getString(R.string.backup_already)) }
+            return@launchBusy
+        }
+        val pre = g.engine.preflight(listOf(fresh))
+        if (!pre.allowed) {
+            _ui.update { it.copy(message = pre.reason ?: res.getString(R.string.backup_no_space)) }
+            return@launchBusy
+        }
+        dao.queue(listOf(fresh.id))
+        Transfers.start(res, userInitiated = true)
+        _ui.update { it.copy(message = res.getString(R.string.backup_started, fresh.displayName)) }
     }
 
     /** Restaurar a la galería: se encola y se procesa en segundo plano (no se corta si cierras la app). */
@@ -276,7 +305,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissRestorePlan() = _ui.update { it.copy(restorePlan = null) }
 
-    fun runRestore() = viewModelScope.launch {
+    fun runRestore() = viewModelScope.launch(safe) {
         val plan = _ui.value.restorePlan ?: return@launch
         if (!plan.allowed) return@launch
         _ui.update { it.copy(restorePlan = null) }
@@ -297,10 +326,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun backgroundUnrestricted() = Transfers.isIgnoringBatteryOptimizations(getApplication())
 
     /** Miniaturas de elementos que solo están en el PC (tras recuperar). */
-    fun fetchRemoteThumbs() = viewModelScope.launch {
+    fun fetchRemoteThumbs() = viewModelScope.launch(safe) {
         val remote = dao.byState(ItemState.REMOTE_ONLY).filter { it.thumbPath == null && it.remoteAssetId != null }
         for (item in remote.take(500)) {
-            val bytes = g.api.thumbnail(item.remoteAssetId!!) ?: continue
+            val bytes = runCatching { g.api.thumbnail(item.remoteAssetId!!) }.getOrNull() ?: continue
             val path = g.io.saveThumbBytes(bytes, "r_${item.remoteAssetId}.jpg")
             dao.update(item.copy(thumbPath = path))
         }
@@ -308,7 +337,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- Ajustes ----------------
 
-    fun updateSettings(transform: (AppSettings) -> AppSettings) = viewModelScope.launch { g.settings.update(transform) }
+    fun updateSettings(transform: (AppSettings) -> AppSettings) = viewModelScope.launch(safe) { g.settings.update(transform) }
 
     fun testConnection() = launchBusy("Probando conexión…") {
         g.api.invalidate()

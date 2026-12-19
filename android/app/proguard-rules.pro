@@ -19,3 +19,7 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
+
+# Trazas de error legibles (nombres de clase y números de línea) en el registro de fallos
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable

@@ -85,4 +85,13 @@
     <string name="info_original">Original</string>
     <string name="info_on_pc">on the PC</string>
     <string name="info_reduced">Reduced copy</string>
+    <string name="backup_to_pc">Back up to PC</string>
+    <string name="backup_checking">Checking the PC\'s free space…</string>
+    <string name="backup_started">Backing up to the PC in the background: %1$s</string>
+    <string name="backup_already">This item is already on the PC or queued</string>
+    <string name="backup_no_space">The PC doesn\'t have enough space</string>
+    <string name="backup_need_location">Grant the “Photo location” permission: without it Android strips the GPS and the copy wouldn\'t be identical.</string>
+    <string name="crash_title">The app closed because of an error</string>
+    <string name="crash_body">Tap Share and send this report so it can be fixed.</string>
+    <string name="crash_close">Close</string>
 </resources>

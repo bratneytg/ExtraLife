@@ -106,6 +106,7 @@ fun GalleryScreen(
     val ui by vm.ui.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf(setOf<Long>()) }
     val selecting = selected.isNotEmpty()
+    androidx.activity.compose.BackHandler(enabled = selecting) { selected = emptySet() }
     val verified = summary.firstOrNull { it.state == ItemState.VERIFIED }
     val bottom = LocalBottomInset.current
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
