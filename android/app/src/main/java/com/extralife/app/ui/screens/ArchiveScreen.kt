@@ -74,9 +74,11 @@ fun ArchiveScreen(vm: MainViewModel, onFree: () -> Unit, onConnect: () -> Unit, 
     if (pairing == null) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, androidx.compose.ui.Alignment.CenterVertically),
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            com.extralife.app.ui.components.ChestHero(120.dp)
             Text(stringResource(R.string.connect_title), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.archive_need_pc), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = onConnect) { Text(stringResource(R.string.connect_now)) }
+            Text(stringResource(R.string.archive_need_pc), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            com.extralife.app.ui.components.GradientButton(stringResource(R.string.connect_now), onConnect)
         }
         return
     }

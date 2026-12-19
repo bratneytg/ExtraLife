@@ -1,5 +1,15 @@
 # Bitácora de desarrollo
 
+## 2026-12-19 — Prueba en el Pixel 8 Pro (release)
+- Instalada `app-release.apk` (R8). Arranca sin errores; galería con 25 518 elementos; visor y deslizar entre fotos correctos.
+- **Fluidez medida** (`dumpsys gfxinfo`, 8 desplazamientos rápidos de la galería): 970 fotogramas, **0,72 % con tirones**, p50 5 ms, p90 11 ms, p95 12 ms.
+- Corregido tras verlo en pantalla:
+  - Cabeceras de mes en negro sobre el fondo oscuro → color de texto por defecto `onBackground` en el tema.
+  - Vídeos sin miniatura → `ImageLoader` global de Coil con `VideoFrameDecoder` y cachés de memoria y disco.
+  - Color secundario marrón en Ajustes (deslizador y chips) → violeta/ciruela de la marca.
+  - «Archivar» sin PC: ahora con el baúl animado y el botón con degradado.
+- Sin probar aún: vinculación real con el PC y una migración completa en segundo plano.
+
 ## 2026-12-19 — Rediseño visual e icono del baúl (rama `feature/galeria-y-segundo-plano`)
 
 ### Icono

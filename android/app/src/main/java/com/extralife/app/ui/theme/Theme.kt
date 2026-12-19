@@ -56,8 +56,8 @@ val LocalExtraColors = staticCompositionLocalOf {
 private val Light = lightColorScheme(
     primary = Brand.Violet, onPrimary = Color.White,
     primaryContainer = Color(0xFFE9E0FF), onPrimaryContainer = Color(0xFF22005D),
-    secondary = Color(0xFFB8441F), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFFE3D2), onSecondaryContainer = Color(0xFF3A0E00),
+    secondary = Color(0xFF8A2B5E), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFFD9EC), onSecondaryContainer = Color(0xFF3B0724),
     tertiary = Brand.Magenta, onTertiary = Color.White,
     tertiaryContainer = Color(0xFFFFD9E4), onTertiaryContainer = Color(0xFF3E0021),
     background = Color(0xFFFBF8FF), onBackground = Color(0xFF1B1630),
@@ -71,8 +71,8 @@ private val Light = lightColorScheme(
 private val Dark = darkColorScheme(
     primary = Brand.VioletSoft, onPrimary = Color(0xFF2B0A73),
     primaryContainer = Color(0xFF4720B8), onPrimaryContainer = Color(0xFFE9E0FF),
-    secondary = Color(0xFFFFB68F), onSecondary = Color(0xFF5A1B00),
-    secondaryContainer = Color(0xFF7A2E0E), onSecondaryContainer = Color(0xFFFFDBCB),
+    secondary = Color(0xFFFFB0CF), onSecondary = Color(0xFF5E1133),
+    secondaryContainer = Color(0xFF4A2463), onSecondaryContainer = Color(0xFFFFD9EC),
     tertiary = Color(0xFFFF9EC4), onTertiary = Color(0xFF5E1133),
     tertiaryContainer = Color(0xFF8A1F52), onTertiaryContainer = Color(0xFFFFD9E4),
     background = Color(0xFF0D0A1A), onBackground = Color(0xFFE8E1F5),
@@ -112,7 +112,11 @@ fun ExtraLifeTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable (
     val extra = if (dark) ExtraColors(Brand.gradient, Color.White.copy(alpha = .10f), Color(0xFF15112A).copy(alpha = .78f), Color(0xFF5BD69A))
     else ExtraColors(Brand.gradient, Color.Black.copy(alpha = .06f), Color.White.copy(alpha = .82f), Color(0xFF1E9E63))
     androidx.compose.runtime.CompositionLocalProvider(LocalExtraColors provides extra) {
-        MaterialTheme(colorScheme = if (dark) Dark else Light, typography = AppTypography, shapes = AppShapes, content = content)
+        val scheme = if (dark) Dark else Light
+        MaterialTheme(colorScheme = scheme, typography = AppTypography, shapes = AppShapes) {
+            // Color de texto por defecto fuera de Surface (cabeceras de la galería, etc.)
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onBackground, content = content)
+        }
     }
 }
 

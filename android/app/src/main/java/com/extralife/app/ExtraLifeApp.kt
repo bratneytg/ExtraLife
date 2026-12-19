@@ -32,7 +32,16 @@ class AppGraph(app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }
 
-class ExtraLifeApp : Application(), Configuration.Provider {
+class ExtraLifeApp : Application(), Configuration.Provider, coil.ImageLoaderFactory {
+
+    /** Coil para toda la app: miniaturas de vídeo (primer fotograma) y cachés generosas para desplazamiento fluido. */
+    override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
+        .components { add(coil.decode.VideoFrameDecoder.Factory()) }
+        .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.25).build() }
+        .diskCache { coil.disk.DiskCache.Builder().directory(cacheDir.resolve("thumbs_coil")).maxSizeBytes(256L * 1024 * 1024).build() }
+        .crossfade(true)
+        .build()
+
 
     lateinit var graph: AppGraph
         private set
