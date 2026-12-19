@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Español: idioma por defecto. Traducciones en values-xx/strings.xml -->
+<resources>
+    <string name="app_name">ExtraLife</string>
+
+    <!-- Navegación -->
+    <string name="tab_gallery">Galería</string>
+    <string name="tab_archive">Archivar</string>
+    <string name="tab_restore">Recuperar</string>
+    <string name="tab_settings">Ajustes</string>
+    <string name="activity">Actividad</string>
+    <string name="activity_empty">Sin actividad todavía</string>
+
+    <!-- Comunes -->
+    <string name="ok">Aceptar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="save">Guardar</string>
+    <string name="add">Añadir</string>
+    <string name="all">Todas</string>
+    <string name="yes">sí</string>
+    <string name="no">no</string>
+    <string name="manage">Gestionar</string>
+    <string name="status">Estado</string>
+    <string name="unlimited">Sin límite</string>
+    <string name="permissions">Permisos</string>
+
+    <!-- Bienvenida y permisos -->
+    <string name="welcome_title">Tus fotos, a salvo en tu PC</string>
+    <string name="welcome_text">ExtraLife envía tus fotos al ordenador sin pasar por ninguna nube, deja aquí una copia ligera y libera espacio solo cuando el PC confirma que el original ha llegado intacto.</string>
+    <string name="grant_gallery">Permitir acceso a la galería</string>
+    <string name="partial_access">Acceso limitado: ExtraLife solo ve las fotos que elegiste. Para archivar toda la galería, permite el acceso a todas.</string>
+    <string name="location_why">Para guardar el original exacto, ExtraLife necesita el permiso «Ubicación de fotos». Sin él, Android elimina las coordenadas GPS de las fotos al leerlas.</string>
+    <string name="grant_location">Permitir ubicación de fotos</string>
+    <string name="continue_anyway">Continuar por ahora</string>
+
+    <!-- Vinculación -->
+    <string name="pair_title">Vincular con tu PC</string>
+    <string name="pair_steps">1. Abre ExtraLife en el PC y ve a «Vincular móvil».\n2. Pulsa «Generar código QR».\n3. Escanéalo con este botón.</string>
+    <string name="pair_scan">Escanear código QR</string>
+    <string name="paired_with">Vinculado con %1$s</string>
+    <string name="go_gallery">Ir a la galería</string>
+    <string name="pair_privacy">La conexión va cifrada (TLS con certificado fijado) y tus fotos solo se guardan en tu PC.</string>
+    <string name="not_paired">Este móvil no está vinculado con ningún PC.</string>
+    <string name="unpair">Desvincular</string>
+    <string name="unpair_desc">El móvil dejará de enviar fotos a este PC. Las fotos ya archivadas siguen en el PC.</string>
+
+    <!-- Galería -->
+    <string name="selected_n">%1$d seleccionadas</string>
+    <string name="archive_selected">Archivar</string>
+    <string name="scan_now">Escanear ahora</string>
+    <string name="stat_items">elementos</string>
+    <string name="stat_freed">espacio liberado</string>
+    <string name="stat_pc">PC</string>
+    <string name="pc_online">Conectado (%1$s)</string>
+    <string name="pc_offline">No disponible</string>
+    <string name="ready_to_free">%1$d archivos verificados en el PC: puedes liberar %2$s</string>
+    <string name="free_space">Liberar espacio</string>
+    <string name="gallery_empty">No hay fotos todavía. Comprueba los permisos o escanea la galería.</string>
+
+    <!-- Archivar -->
+    <string name="archive_intro">Envía los originales a tu PC. Solo se borrarán del móvil cuando el PC haya verificado su SHA-256, y siempre con tu confirmación.</string>
+    <string name="what_to_archive">Qué archivar</string>
+    <string name="mode_gallery">Toda la galería</string>
+    <string name="mode_range">Fechas</string>
+    <string name="mode_manual">Selección</string>
+    <string name="mode_gallery_desc">Todas las fotos con más de %1$d %2$s de antigüedad, salvo las exclusiones.</string>
+    <string name="mode_range_desc">Fotos tomadas entre dos fechas (y con más de %1$d %2$s de antigüedad).</string>
+    <string name="mode_manual_desc">En la galería, mantén pulsada una foto para empezar a seleccionar varias y pulsa «Archivar».</string>
+    <string name="choose_dates">Elegir fechas</string>
+    <string name="exclusions_summary">Excluir favoritas: %1$s · Carpetas excluidas: %2$s · Vídeos: %3$s</string>
+    <string name="preview">Vista previa</string>
+    <string name="unit_days">días</string>
+    <string name="unit_weeks">semanas</string>
+    <string name="unit_months">meses</string>
+    <string name="status_pending">En cola: %1$d (%2$s)</string>
+    <string name="status_verified">Verificados en el PC, aún en el móvil: %1$d (%2$s)</string>
+    <string name="status_freed">Liberados del móvil: %1$d · total liberado %2$s</string>
+    <string name="status_failed">Con error: %1$d (se reintentarán)</string>
+    <string name="pc_space">Espacio en el PC: %1$s libres de %2$s</string>
+    <string name="cancel_queue">Cancelar cola</string>
+
+    <!-- Vista previa -->
+    <string name="preview_title">Antes de archivar</string>
+    <string name="preview_none">No hay ninguna foto que cumpla las reglas.</string>
+    <string name="preview_summary">Se archivarán %1$d elementos y se liberarán %2$s</string>
+    <string name="preview_already">%1$d ya estaban en el PC (no se volverán a subir)</string>
+    <string name="preview_space">A subir: %1$s · libre en el PC: %2$s · margen de seguridad: %3$s</string>
+    <string name="preview_safe">Nada se borra ahora. Cuando el PC verifique cada original podrás liberar el espacio con la confirmación de Android.</string>
+    <string name="archive_now">Archivar</string>
+
+    <!-- Liberar -->
+    <string name="free_none">No hay originales verificados pendientes de liberar.</string>
+    <string name="free_summary">%1$d originales verificados · %2$s</string>
+    <string name="free_trash_desc">Se moverán a la papelera de Android (se borran solos a los 30 días). Conservarás la copia ligera y podrás descargar el original desde el PC.</string>
+    <string name="free_delete_desc">Se eliminarán del móvil de forma definitiva. Conservarás la copia ligera y podrás descargar el original desde el PC.</string>
+    <string name="free_confirm">Liberar espacio</string>
+
+    <!-- Detalle -->
+    <string name="info_folder">Carpeta</string>
+    <string name="info_taken">Fecha de captura</string>
+    <string name="info_size">Tamaño</string>
+    <string name="info_resolution">Resolución</string>
+    <string name="info_archived">Archivada</string>
+    <string name="light_copy_note">Estás viendo la copia ligera. El original está en tu PC.</string>
+    <string name="download_original">Descargar original</string>
+    <string name="restore_to_gallery">Restaurar a la galería</string>
+    <string name="share_original">Compartir original</string>
+    <string name="state_local">Solo en el móvil</string>
+    <string name="state_queued">En cola para archivar</string>
+    <string name="state_uploading">Subiendo…</string>
+    <string name="state_verified">Archivada y verificada en el PC</string>
+    <string name="state_freed">Archivada (original liberado del móvil)</string>
+    <string name="state_remote">Solo en el PC</string>
+    <string name="state_failed">Error al archivar</string>
+
+    <!-- Recuperar -->
+    <string name="recovery_need_pair">Vincula este móvil con tu PC para restaurar fotos.</string>
+    <string name="recovery_intro">Trae de vuelta fotos archivadas a la galería del móvil, a su carpeta y con su nombre original, sin duplicados.</string>
+    <string name="recovery_adopt_title">¿Has reinstalado la app o cambiado de móvil?</string>
+    <string name="recovery_device_stats">%1$d archivos · %2$s · carpeta «%3$s»</string>
+    <string name="recovery_adopt">Es este móvil</string>
+    <string name="recovery_adopt_desc">Al elegirlo, este móvil continúa el archivo de ese dispositivo y podrás restaurar sus fotos.</string>
+    <string name="restore_what">Qué restaurar</string>
+    <string name="restore_all">Todo</string>
+    <string name="restore_folders">Carpetas</string>
+    <string name="restore_prepare">Preparar restauración</string>
+    <string name="restore_thumbs">Miniaturas del PC</string>
+    <string name="restore_limits">Android no permite fijar la «fecha de añadido» al restaurar; la fecha de captura y el EXIF sí quedan idénticos, así que las fotos aparecen en su sitio de la línea temporal. Las carpetas de otras apps (p. ej. WhatsApp) se restauran en Imágenes/&lt;álbum&gt;.</string>
+    <string name="restore_plan_title">Restaurar</string>
+    <string name="restore_plan_summary">Se restaurarán %1$d fotos (%2$s)</string>
+    <string name="restore_plan_dups">%1$d ya están en el móvil y se omiten</string>
+    <string name="restore_plan_space">Espacio libre en el móvil: %1$s</string>
+    <string name="restore_plan_nospace">No hay espacio suficiente en el móvil (se necesita además un margen de 500 MB). Restaura por carpetas o fechas.</string>
+    <string name="restore_start">Restaurar</string>
+
+    <!-- Ajustes -->
+    <string name="settings_basic">Básicos</string>
+    <string name="settings_advanced">Avanzados</string>
+    <string name="set_pc">PC vinculado</string>
+    <string name="pc_connected_detail">Conectado por %1$s · %2$s libres</string>
+    <string name="test_connection">Probar conexión</string>
+    <string name="set_rules">Reglas</string>
+    <string name="set_age">Antigüedad mínima: %1$d</string>
+    <string name="set_exclude_fav">Excluir favoritas</string>
+    <string name="set_videos">Incluir vídeos</string>
+    <string name="set_videos_desc">Archivar también los vídeos de la galería</string>
+    <string name="set_excluded_folders">Carpetas excluidas</string>
+    <string name="set_auto">Automatización</string>
+    <string name="set_auto_enable">Escaneo periódico</string>
+    <string name="set_auto_desc">Busca fotos nuevas que cumplan las reglas y las archiva en segundo plano</string>
+    <string name="freq_6h">Cada 6 h</string>
+    <string name="freq_12h">Cada 12 h</string>
+    <string name="freq_daily">Diario</string>
+    <string name="freq_weekly">Semanal</string>
+    <string name="set_wifi">Solo con Wi-Fi</string>
+    <string name="set_charging">Solo cargando</string>
+    <string name="set_window">Franja horaria</string>
+    <string name="set_window_desc">Solo entre las %1$02d:00 y las %2$02d:00</string>
+    <string name="set_window_start">Desde</string>
+    <string name="set_window_end">Hasta</string>
+    <string name="set_delete">Al liberar espacio</string>
+    <string name="delete_trash">Mover a la papelera</string>
+    <string name="delete_permanent">Eliminar definitivamente</string>
+    <string name="set_connection">Conexión con el PC</string>
+    <string name="conn_auto">Automática</string>
+    <string name="conn_lan">Solo Wi-Fi de casa</string>
+    <string name="conn_tailscale">Tailscale</string>
+    <string name="conn_funnel">Funnel</string>
+    <string name="conn_desc">Automática prueba en orden: red local → Tailscale (necesita la app Tailscale en el móvil) → Tailscale Funnel (sin app, si lo activas en el PC). Todo va cifrado y las fotos solo se guardan en tu PC.</string>
+    <string name="conn_custom">URL adicional (Funnel u otra)</string>
+    <string name="set_auto_scope">Qué archiva el modo automático</string>
+    <string name="set_auto_upload">Subir automáticamente</string>
+    <string name="set_auto_upload_desc">Si lo desactivas, el escaneo solo actualiza la galería</string>
+    <string name="set_thumb">Copia ligera</string>
+    <string name="set_thumb_size">Tamaño máximo: %1$d px</string>
+    <string name="set_thumb_quality">Calidad JPEG: %1$d</string>
+    <string name="set_bandwidth">Límite de ancho de banda</string>
+    <string name="about">ExtraLife 0.1.0 · Código abierto · Tus fotos solo se guardan en tu PC.</string>
+
+    <!-- Notificaciones -->
+    <string name="channel_progress">Progreso del archivado</string>
+    <string name="channel_status">Estado</string>
+    <string name="uploading_title">Archivando en tu PC</string>
+    <string name="uploading_prepare">Preparando…</string>
+    <string name="uploading_progress">%1$d de %2$d · %3$s de %4$s</string>
+    <string name="notif_ready_title">Listo para liberar espacio</string>
+    <string name="notif_ready_text">%1$d fotos verificadas en el PC. Toca para liberar %2$s.</string>
+    <string name="notif_error_title">Error al archivar</string>
+    <string name="notif_stopped_title">Archivado detenido</string>
+</resources>

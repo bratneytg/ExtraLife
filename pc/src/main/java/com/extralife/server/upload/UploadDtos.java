@@ -13,7 +13,8 @@ public final class UploadDtos {
     private UploadDtos() {
     }
 
-    public record PreflightItem(@NotBlank String sha256, @Positive long size) {
+    /** sha256 es opcional: si el móvil aún no lo ha calculado, el elemento cuenta como pendiente de subir. */
+    public record PreflightItem(String sha256, @Positive long size) {
     }
 
     public record PreflightRequest(@NotNull List<@Valid PreflightItem> items) {

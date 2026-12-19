@@ -1,0 +1,151 @@
+package com.extralife.app.data.settings
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+enum class AgeUnit { DAYS, WEEKS, MONTHS }
+enum class ScanFrequency(val hours: Long) { HOURS_6(6), HOURS_12(12), DAILY(24), WEEKLY(168) }
+enum class DeleteMode { TRASH, DELETE }
+enum class ConnectionMode { AUTO, LAN, TAILSCALE, FUNNEL }
+/** Qué archiva el modo automático: toda la galería (con umbral) o un rango de fechas. */
+enum class AutoScope { GALLERY, DATE_RANGE }
+
+data class AppSettings(
+    // Reglas
+    val ageValue: Int = 1,
+    val ageUnit: AgeUnit = AgeUnit.MONTHS,
+    val autoScope: AutoScope = AutoScope.GALLERY,
+    val rangeFrom: Long = 0,
+    val rangeTo: Long = 0,
+    val includeVideos: Boolean = false,
+    val excludeFavorites: Boolean = true,
+    val excludedFolders: Set<String> = emptySet(),
+    // Automatización
+    val autoEnabled: Boolean = false,
+    val scanFrequency: ScanFrequency = ScanFrequency.DAILY,
+    val wifiOnly: Boolean = true,
+    val chargingOnly: Boolean = false,
+    val windowEnabled: Boolean = false,
+    val windowStartHour: Int = 1,
+    val windowEndHour: Int = 7,
+    val autoUpload: Boolean = true,
+    // Copia ligera
+    val thumbSize: Int = 1024,
+    val thumbQuality: Int = 80,
+    // Borrado
+    val deleteMode: DeleteMode = DeleteMode.TRASH,
+    // Red
+    val connectionMode: ConnectionMode = ConnectionMode.AUTO,
+    val customUrl: String = "",
+    val bandwidthKBps: Int = 0,
+    // Estadísticas
+    val freedBytesTotal: Long = 0,
+)
+
+private val Context.dataStore by preferencesDataStore(name = "settings")
+
+class SettingsRepository(private val context: Context) {
+
+    private object K {
+        val ageValue = intPreferencesKey("ageValue")
+        val ageUnit = stringPreferencesKey("ageUnit")
+        val autoScope = stringPreferencesKey("autoScope")
+        val rangeFrom = longPreferencesKey("rangeFrom")
+        val rangeTo = longPreferencesKey("rangeTo")
+        val includeVideos = booleanPreferencesKey("includeVideos")
+        val excludeFavorites = booleanPreferencesKey("excludeFavorites")
+        val excludedFolders = stringSetPreferencesKey("excludedFolders")
+        val autoEnabled = booleanPreferencesKey("autoEnabled")
+        val scanFrequency = stringPreferencesKey("scanFrequency")
+        val wifiOnly = booleanPreferencesKey("wifiOnly")
+        val chargingOnly = booleanPreferencesKey("chargingOnly")
+        val windowEnabled = booleanPreferencesKey("windowEnabled")
+        val windowStart = intPreferencesKey("windowStart")
+        val windowEnd = intPreferencesKey("windowEnd")
+        val autoUpload = booleanPreferencesKey("autoUpload")
+        val thumbSize = intPreferencesKey("thumbSize")
+        val thumbQuality = intPreferencesKey("thumbQuality")
+        val deleteMode = stringPreferencesKey("deleteMode")
+        val connectionMode = stringPreferencesKey("connectionMode")
+        val customUrl = stringPreferencesKey("customUrl")
+        val bandwidth = intPreferencesKey("bandwidthKBps")
+        val freed = longPreferencesKey("freedBytesTotal")
+    }
+
+    val flow: Flow<AppSettings> = context.dataStore.data.map { it.toSettings() }
+
+    suspend fun current(): AppSettings = flow.first()
+
+    suspend fun update(transform: (AppSettings) -> AppSettings) {
+        context.dataStore.edit { p ->
+            val n = transform(p.toSettings())
+            p[K.ageValue] = n.ageValue
+            p[K.ageUnit] = n.ageUnit.name
+            p[K.autoScope] = n.autoScope.name
+            p[K.rangeFrom] = n.rangeFrom
+            p[K.rangeTo] = n.rangeTo
+            p[K.includeVideos] = n.includeVideos
+            p[K.excludeFavorites] = n.excludeFavorites
+            p[K.excludedFolders] = n.excludedFolders
+            p[K.autoEnabled] = n.autoEnabled
+            p[K.scanFrequency] = n.scanFrequency.name
+            p[K.wifiOnly] = n.wifiOnly
+            p[K.chargingOnly] = n.chargingOnly
+            p[K.windowEnabled] = n.windowEnabled
+            p[K.windowStart] = n.windowStartHour
+            p[K.windowEnd] = n.windowEndHour
+            p[K.autoUpload] = n.autoUpload
+            p[K.thumbSize] = n.thumbSize
+            p[K.thumbQuality] = n.thumbQuality
+            p[K.deleteMode] = n.deleteMode.name
+            p[K.connectionMode] = n.connectionMode.name
+            p[K.customUrl] = n.customUrl
+            p[K.bandwidth] = n.bandwidthKBps
+            p[K.freed] = n.freedBytesTotal
+        }
+    }
+
+    suspend fun addFreed(bytes: Long) = update { it.copy(freedBytesTotal = it.freedBytesTotal + bytes) }
+
+    private fun Preferences.toSettings(): AppSettings {
+        val d = AppSettings()
+        return AppSettings(
+            ageValue = this[K.ageValue] ?: d.ageValue,
+            ageUnit = enumOr(this[K.ageUnit], d.ageUnit),
+            autoScope = enumOr(this[K.autoScope], d.autoScope),
+            rangeFrom = this[K.rangeFrom] ?: d.rangeFrom,
+            rangeTo = this[K.rangeTo] ?: d.rangeTo,
+            includeVideos = this[K.includeVideos] ?: d.includeVideos,
+            excludeFavorites = this[K.excludeFavorites] ?: d.excludeFavorites,
+            excludedFolders = this[K.excludedFolders] ?: d.excludedFolders,
+            autoEnabled = this[K.autoEnabled] ?: d.autoEnabled,
+            scanFrequency = enumOr(this[K.scanFrequency], d.scanFrequency),
+            wifiOnly = this[K.wifiOnly] ?: d.wifiOnly,
+            chargingOnly = this[K.chargingOnly] ?: d.chargingOnly,
+            windowEnabled = this[K.windowEnabled] ?: d.windowEnabled,
+            windowStartHour = this[K.windowStart] ?: d.windowStartHour,
+            windowEndHour = this[K.windowEnd] ?: d.windowEndHour,
+            autoUpload = this[K.autoUpload] ?: d.autoUpload,
+            thumbSize = this[K.thumbSize] ?: d.thumbSize,
+            thumbQuality = this[K.thumbQuality] ?: d.thumbQuality,
+            deleteMode = enumOr(this[K.deleteMode], d.deleteMode),
+            connectionMode = enumOr(this[K.connectionMode], d.connectionMode),
+            customUrl = this[K.customUrl] ?: d.customUrl,
+            bandwidthKBps = this[K.bandwidth] ?: d.bandwidthKBps,
+            freedBytesTotal = this[K.freed] ?: d.freedBytesTotal,
+        )
+    }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
+}

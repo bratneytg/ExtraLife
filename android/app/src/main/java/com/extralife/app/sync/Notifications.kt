@@ -1,0 +1,62 @@
+package com.extralife.app.sync
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.extralife.app.MainActivity
+import com.extralife.app.R
+
+object Notifications {
+    const val CH_PROGRESS = "progress"
+    const val CH_STATUS = "status"
+    const val ID_PROGRESS = 1001
+    const val ID_READY = 1002
+    const val ID_ERROR = 1003
+
+    fun createChannels(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CH_PROGRESS, context.getString(R.string.channel_progress), NotificationManager.IMPORTANCE_LOW)
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_STATUS, context.getString(R.string.channel_status), NotificationManager.IMPORTANCE_DEFAULT)
+        )
+    }
+
+    fun openApp(context: Context, route: String = "gallery"): PendingIntent = PendingIntent.getActivity(
+        context, route.hashCode(),
+        Intent(context, MainActivity::class.java).putExtra("route", route).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    fun progress(context: Context, title: String, text: String, done: Long, total: Long) =
+        NotificationCompat.Builder(context, CH_PROGRESS)
+            .setSmallIcon(R.drawable.ic_stat_upload)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setProgress(1000, if (total > 0) (done * 1000 / total).toInt() else 0, total <= 0)
+            .setContentIntent(openApp(context))
+            .build()
+
+    fun post(context: Context, id: Int, title: String, text: String, route: String = "gallery") {
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        NotificationManagerCompat.from(context).notify(
+            id, NotificationCompat.Builder(context, CH_STATUS)
+                .setSmallIcon(R.drawable.ic_stat_upload)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setContentIntent(openApp(context, route))
+                .build()
+        )
+    }
+}

@@ -39,10 +39,12 @@ public class AssetController {
 
     private final AssetRepository assets;
     private final ArchiveStorage storage;
+    private final ThumbnailService thumbnails;
 
-    public AssetController(AssetRepository assets, ArchiveStorage storage) {
+    public AssetController(AssetRepository assets, ArchiveStorage storage, ThumbnailService thumbnails) {
         this.assets = assets;
         this.storage = storage;
+        this.thumbnails = thumbnails;
     }
 
     @GetMapping
@@ -94,6 +96,17 @@ public class AssetController {
                 .header("X-Content-SHA256", a.sha256())
                 .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                 .body(new FileSystemResource(file));
+    }
+
+    @GetMapping("/{id}/thumbnail")
+    @Operation(summary = "Miniatura JPEG de 512 px (solo imágenes que el PC puede decodificar)")
+    public ResponseEntity<Resource> thumbnail(@RequestAttribute(DeviceAuthFilter.ATTR) Device device,
+                                              @PathVariable long id) throws java.io.IOException {
+        Asset a = owned(device, id);
+        return thumbnails.thumbnail(a)
+                .<ResponseEntity<Resource>>map(p -> ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+                        .body(new FileSystemResource(p)))
+                .orElseThrow(() -> ApiException.notFound("Miniatura"));
     }
 
     private Asset owned(Device device, long id) {

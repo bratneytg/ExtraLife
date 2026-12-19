@@ -127,7 +127,7 @@ Autenticación: `Authorization: Bearer <token del dispositivo>`. El PC guarda so
 | GET | `/api/v1/ping` | Sin autenticación. Identidad del servidor |
 | POST | `/api/v1/pair` | Emparejamiento con código de un solo uso (ventana de 5 min abierta desde el PC) |
 | GET | `/api/v1/server/info` | Nombre, versión, espacio libre, dispositivo actual |
-| POST | `/api/v1/uploads/preflight` | Lista `{sha256,size}` → bytes necesarios, ya archivados, espacio libre y si **se permite** |
+| POST | `/api/v1/uploads/preflight` | Lista `{sha256?,size}` → bytes necesarios, ya archivados, espacio libre y si **se permite** (el hash es opcional para responder rápido) |
 | POST | `/api/v1/uploads` | Inicia o reanuda una subida (idempotente por `deviceId+sha256`) |
 | PUT | `/api/v1/uploads/{id}/chunks?offset=N` | Envía un trozo; el `offset` debe coincidir con lo recibido (409 si no, devolviendo el correcto) |
 | GET | `/api/v1/uploads/{id}` | Estado de la subida (para reanudar) |
@@ -137,6 +137,7 @@ Autenticación: `Authorization: Bearer <token del dispositivo>`. El PC guarda so
 | POST | `/api/v1/assets/lookup` | ¿Qué hashes ya están archivados? |
 | GET | `/api/v1/assets/{id}/content` | Original (admite `Range` para reanudar descargas) |
 | GET | `/api/v1/assets/{id}/manifest` | Manifiesto |
+| GET | `/api/v1/assets/{id}/thumbnail` | Miniatura JPEG de 512 px generada en el PC (para recuperación) |
 | GET | `/api/v1/recovery/devices` | Dispositivos encontrados en el archivo (para recuperación) |
 | POST | `/api/v1/recovery/adopt` | Este móvil nuevo adopta la identidad y el archivo de un dispositivo anterior |
 

@@ -1,0 +1,56 @@
+package com.extralife.app
+
+import android.app.Application
+import androidx.work.Configuration
+import com.extralife.app.data.db.AppDatabase
+import com.extralife.app.data.secure.PairingStore
+import com.extralife.app.data.settings.SettingsRepository
+import com.extralife.app.media.MediaIo
+import com.extralife.app.media.MediaScanner
+import com.extralife.app.net.ApiClient
+import com.extralife.app.sync.ArchiveEngine
+import com.extralife.app.sync.Notifications
+import com.extralife.app.sync.Restorer
+import com.extralife.app.sync.WorkScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/** Contenedor de dependencias sencillo (sin framework de DI). */
+class AppGraph(app: Application) {
+    val db = AppDatabase.build(app)
+    val settings = SettingsRepository(app)
+    val pairing = PairingStore(app)
+    val api = ApiClient({ pairing.load() }, { settings.current().let { it.connectionMode to it.customUrl } })
+    val io = MediaIo(app)
+    val scanner = MediaScanner(app, db.media())
+    val engine = ArchiveEngine(db.media(), db.activity(), api, io, settings)
+    val restorer = Restorer(app, api, db.media(), db.activity(), io)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+}
+
+class ExtraLifeApp : Application(), Configuration.Provider {
+
+    lateinit var graph: AppGraph
+        private set
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setMinimumLoggingLevel(android.util.Log.INFO).build()
+
+    override fun onCreate() {
+        super.onCreate()
+        graph = AppGraph(this)
+        Notifications.createChannels(this)
+        // Reprograma el escaneo periódico cuando cambian los ajustes de automatización.
+        graph.scope.launch {
+            graph.settings.flow
+                .map { listOf(it.autoEnabled, it.scanFrequency, it.wifiOnly, it.chargingOnly) to it }
+                .distinctUntilChanged { a, b -> a.first == b.first }
+                .collect { (_, s) -> WorkScheduler.apply(this@ExtraLifeApp, s) }
+        }
+        graph.scope.launch { graph.db.activity().prune(System.currentTimeMillis() - 90L * 86_400_000) }
+    }
+}

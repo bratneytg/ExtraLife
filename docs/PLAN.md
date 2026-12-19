@@ -1,6 +1,9 @@
 # Plan por fases
 
-Leyenda: ✅ hecho · 🟡 parcial · ⏳ pendiente
+Leyenda: ✅ implementado · 🟡 parcial · ⏳ pendiente
+
+> Estado de las pruebas (2026-12-19): el servidor de PC está probado con pruebas automáticas y E2E contra el ejecutable.
+> La app Android compila y pasa sus pruebas unitarias, pero **aún no se ha probado en el Pixel 8 Pro**: es el siguiente paso.
 
 ## Fase 1 — MVP en red local
 - ✅ Servidor de PC: API `/api/v1`, SQLite + Flyway, TLS autofirmado con *pinning*, emparejamiento por QR, token por dispositivo

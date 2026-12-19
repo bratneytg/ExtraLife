@@ -1,0 +1,301 @@
+package com.extralife.app.ui
+
+import android.app.Application
+import android.app.PendingIntent
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.util.Base64
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.extralife.app.ExtraLifeApp
+import com.extralife.app.data.db.ItemState
+import com.extralife.app.data.db.MediaItem
+import com.extralife.app.data.secure.Endpoint
+import com.extralife.app.data.secure.Pairing
+import com.extralife.app.data.settings.AppSettings
+import com.extralife.app.data.settings.DeleteMode
+import com.extralife.app.domain.ArchiveRules
+import com.extralife.app.domain.Selection
+import com.extralife.app.net.ArchivedDevice
+import com.extralife.app.net.FolderStat
+import com.extralife.app.net.PreflightResponse
+import com.extralife.app.net.QrPayload
+import com.extralife.app.net.ServerInfo
+import com.extralife.app.sync.Restorer
+import com.extralife.app.sync.WorkScheduler
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Vista previa antes de archivar: «se archivarán N fotos, se liberarán X MB». */
+data class ArchivePreview(
+    val items: List<MediaItem>,
+    val bytes: Long,
+    val server: PreflightResponse?,
+    val error: String?,
+) {
+    val allowed get() = items.isNotEmpty() && server?.allowed == true
+}
+
+data class RestorePlan(val items: List<MediaItem>, val bytes: Long, val skippedDuplicates: Int, val phoneFree: Long, val allowed: Boolean)
+
+data class UiState(
+    val busy: String? = null,
+    val message: String? = null,
+    val server: ServerInfo? = null,
+    val serverError: String? = null,
+    val route: String? = null,
+    val preview: ArchivePreview? = null,
+    val restorePlan: RestorePlan? = null,
+    val restoreProgress: String? = null,
+    val recoveryDevices: List<ArchivedDevice> = emptyList(),
+    val remoteFolders: List<FolderStat> = emptyList(),
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val g = (app as ExtraLifeApp).graph
+    private val dao = g.db.media()
+
+    private val _ui = MutableStateFlow(UiState())
+    val ui: StateFlow<UiState> = _ui.asStateFlow()
+
+    val settings: StateFlow<AppSettings> = g.settings.flow.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    private val _pairing = MutableStateFlow(g.pairing.load())
+    val pairing: StateFlow<Pairing?> = _pairing.asStateFlow()
+
+    val folderFilter = MutableStateFlow<String?>(null)
+    val items = folderFilter.flatMapLatest { dao.observe(it) }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val folders = dao.folders().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val summary = dao.summary().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val activity = g.db.activity().observe().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    fun item(id: Long) = dao.observeOne(id)
+
+    fun toast(msg: String?) = _ui.update { it.copy(message = msg) }
+    fun consumeRoute() = _ui.update { it.copy(route = null) }
+
+    private fun launchBusy(label: String, block: suspend () -> Unit) = viewModelScope.launch {
+        _ui.update { it.copy(busy = label) }
+        try {
+            block()
+        } catch (e: Exception) {
+            _ui.update { it.copy(message = e.message ?: e.toString()) }
+        } finally {
+            _ui.update { it.copy(busy = null) }
+        }
+    }
+
+    // ---------------- Escaneo y servidor ----------------
+
+    fun scanNowInApp() = launchBusy("Escaneando la galería…") {
+        val r = g.scanner.scan(settings.value.includeVideos)
+        _ui.update { it.copy(message = "Galería: ${r.total} elementos (${r.added} nuevos)") }
+        WorkScheduler.scanNow(getApplication())
+    }
+
+    fun refreshServer(force: Boolean = false) = viewModelScope.launch {
+        if (_pairing.value == null) return@launch
+        try {
+            if (force) g.api.invalidate()
+            val info = g.api.info()
+            _ui.update { it.copy(server = info, serverError = null) }
+        } catch (e: Exception) {
+            _ui.update { it.copy(server = null, serverError = e.message) }
+        }
+    }
+
+    fun route() = g.api.lastRoute
+
+    // ---------------- Emparejamiento ----------------
+
+    fun pairWithQr(raw: String) = launchBusy("Vinculando con el PC…") {
+        require(raw.startsWith("extralife:")) { "Este código QR no es de ExtraLife" }
+        val json = String(Base64.decode(raw.removePrefix("extralife:"), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))
+        val qr = g.api.json.decodeFromString(QrPayload.serializer(), json)
+        require(qr.x * 1000 > System.currentTimeMillis()) { "El código QR ha caducado; genera otro en el PC" }
+        val name = Build.MODEL ?: "Android"
+        val (res, used) = g.api.pair(qr, name, "${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
+        val p = Pairing(
+            serverId = res.serverId, serverName = res.serverName, fingerprint = qr.fp,
+            endpoints = qr.e.map { Endpoint(it.t, it.u, it.p) }, deviceId = res.deviceId, token = res.token,
+            folderName = res.folderName,
+        )
+        g.pairing.save(p)
+        _pairing.value = p
+        g.api.invalidate()
+        g.engine.log("PAIRED", "Vinculado con ${res.serverName} vía ${used.type}")
+        _ui.update { it.copy(message = "Vinculado con ${res.serverName}", route = "recovery_check") }
+        refreshServer(true)
+    }
+
+    fun unpair() {
+        g.pairing.clear()
+        _pairing.value = null
+        _ui.update { it.copy(server = null) }
+    }
+
+    // ---------------- Archivar ----------------
+
+    fun buildPreview(selection: Selection) = launchBusy("Calculando…") {
+        val s = settings.value
+        if (selection !is Selection.Manual) g.scanner.scan(s.includeVideos)
+        val chosen = ArchiveRules.select(dao.all(), selection, s)
+        val bytes = chosen.sumOf { it.size }
+        var server: PreflightResponse? = null
+        var error: String? = null
+        if (!g.io.hasMediaLocation()) {
+            error = "Concede el permiso «Ubicación de fotos»: sin él Android quita el GPS y el original no sería idéntico."
+        } else if (chosen.isNotEmpty()) {
+            try {
+                server = g.engine.preflight(chosen)
+                if (!server.allowed) error = server.reason ?: "El PC no tiene espacio suficiente"
+            } catch (e: Exception) {
+                error = "No se pudo comprobar el espacio del PC: ${e.message}"
+            }
+        }
+        _ui.update { it.copy(preview = ArchivePreview(chosen, bytes, server, error)) }
+    }
+
+    fun dismissPreview() = _ui.update { it.copy(preview = null) }
+
+    fun confirmArchive() = viewModelScope.launch {
+        val p = _ui.value.preview ?: return@launch
+        if (!p.allowed) return@launch
+        dao.queue(p.items.map { it.id })
+        WorkScheduler.upload(getApplication(), settings.value, userInitiated = true)
+        _ui.update { it.copy(preview = null, message = "Archivando ${p.items.size} elementos en segundo plano") }
+    }
+
+    fun cancelPending() = viewModelScope.launch { dao.cancelPending() }
+
+    // ---------------- Liberar espacio ----------------
+
+    suspend fun freeableItems(): List<MediaItem> = dao.byState(ItemState.VERIFIED).filter { it.uri != null }
+
+    /** Solicitud del sistema (papelera o borrado) con confirmación del usuario. Solo elementos VERIFIED. */
+    fun buildDeleteRequest(items: List<MediaItem>): PendingIntent {
+        val uris = items.mapNotNull { it.uri?.let(Uri::parse) }
+        val resolver = getApplication<Application>().contentResolver
+        return if (settings.value.deleteMode == DeleteMode.TRASH) MediaStore.createTrashRequest(resolver, uris, true)
+        else MediaStore.createDeleteRequest(resolver, uris)
+    }
+
+    fun onDeleteConfirmed(items: List<MediaItem>) = viewModelScope.launch {
+        var bytes = 0L
+        for (i in items) {
+            dao.update(i.copy(state = ItemState.FREED, mediaStoreId = null, uri = null))
+            bytes += i.size
+        }
+        g.settings.addFreed(bytes)
+        g.engine.log("FREED", "Liberados ${Restorer.human(bytes)} (${items.size} originales ${if (settings.value.deleteMode == DeleteMode.TRASH) "a la papelera" else "eliminados"})")
+        _ui.update { it.copy(message = "Espacio liberado: ${Restorer.human(bytes)}") }
+    }
+
+    // ---------------- Original / restaurar ----------------
+
+    fun downloadOriginal(item: MediaItem, onReady: (java.io.File) -> Unit) = launchBusy("Descargando original…") {
+        val f = g.restorer.download(item.remoteAssetId!!, item.sha256!!, item.size)
+        onReady(f)
+    }
+
+    fun restoreOne(item: MediaItem) = launchBusy("Restaurando a la galería…") {
+        val r = g.restorer.restore(item)
+        _ui.update {
+            it.copy(message = if (r.folderChanged) "Restaurada en ${r.relativePath} (Android no permite la carpeta original)"
+            else "Restaurada en ${r.relativePath}")
+        }
+    }
+
+    // ---------------- Recuperación tras desastre ----------------
+
+    fun loadRecovery() = launchBusy("Consultando el PC…") {
+        val devs = g.api.recoveryDevices()
+        val folders = g.api.folders()
+        _ui.update { it.copy(recoveryDevices = devs, remoteFolders = folders) }
+    }
+
+    fun adopt(deviceId: String) = launchBusy("Recuperando la identidad del dispositivo…") {
+        g.api.adopt(deviceId)
+        val p = _pairing.value!!.copy(deviceId = deviceId)
+        g.pairing.save(p)
+        _pairing.value = p
+        g.engine.log("ADOPTED", "Este móvil ha recuperado el archivo del dispositivo $deviceId")
+        loadRecovery()
+    }
+
+    /** Descarga el índice del PC (todas las páginas) y planifica qué restaurar sin duplicados. */
+    fun planRestore(folders: Set<String>?, from: Long?, to: Long?) = launchBusy("Preparando la restauración…") {
+        val all = mutableListOf<com.extralife.app.net.RemoteAsset>()
+        var after: Long? = null
+        do {
+            val page = g.api.assets(null, from, to, after)
+            all += page.items
+            after = page.nextAfterId
+        } while (after != null)
+        val filtered = all.filter { folders == null || it.originalRelativePath in folders }
+        g.restorer.syncRemoteIndex(filtered)
+        val candidates = mutableListOf<MediaItem>()
+        var dup = 0
+        for (a in filtered) {
+            val local = dao.byRemoteAsset(a.id) ?: dao.bySha(a.sha256) ?: continue
+            if (local.uri != null || g.restorer.existsInGallery(a.originalRelativePath, a.originalName, a.size)) {
+                dup++; continue
+            }
+            candidates += local.copy(remoteAssetId = a.id, sha256 = a.sha256)
+        }
+        val bytes = candidates.sumOf { it.size }
+        val free = g.io.freeBytes()
+        _ui.update { it.copy(restorePlan = RestorePlan(candidates, bytes, dup, free, free > bytes + 500L * 1024 * 1024)) }
+    }
+
+    fun dismissRestorePlan() = _ui.update { it.copy(restorePlan = null) }
+
+    fun runRestore() = viewModelScope.launch {
+        val plan = _ui.value.restorePlan ?: return@launch
+        if (!plan.allowed) return@launch
+        _ui.update { it.copy(restorePlan = null) }
+        var ok = 0
+        var fail = 0
+        for ((i, item) in plan.items.withIndex()) {
+            _ui.update { it.copy(restoreProgress = "Restaurando ${i + 1} de ${plan.items.size}: ${item.displayName}") }
+            try {
+                g.restorer.restore(item); ok++
+            } catch (e: Restorer.NoSpaceException) {
+                _ui.update { it.copy(message = e.message) }; break
+            } catch (e: Exception) {
+                fail++
+                g.engine.log("ERROR", "Restaurar ${item.displayName}: ${e.message}")
+            }
+        }
+        _ui.update { it.copy(restoreProgress = null, message = "Restauradas $ok fotos" + if (fail > 0) " ($fail con error)" else "") }
+    }
+
+    /** Miniaturas de elementos que solo están en el PC (tras recuperar). */
+    fun fetchRemoteThumbs() = viewModelScope.launch {
+        val remote = dao.byState(ItemState.REMOTE_ONLY).filter { it.thumbPath == null && it.remoteAssetId != null }
+        for (item in remote.take(500)) {
+            val bytes = g.api.thumbnail(item.remoteAssetId!!) ?: continue
+            val path = g.io.saveThumbBytes(bytes, "r_${item.remoteAssetId}.jpg")
+            dao.update(item.copy(thumbPath = path))
+        }
+    }
+
+    // ---------------- Ajustes ----------------
+
+    fun updateSettings(transform: (AppSettings) -> AppSettings) = viewModelScope.launch { g.settings.update(transform) }
+
+    fun testConnection() = launchBusy("Probando conexión…") {
+        g.api.invalidate()
+        val info = g.api.info()
+        _ui.update { it.copy(server = info, serverError = null, message = "Conectado por ${g.api.lastRoute}: ${info.serverName}") }
+    }
+}

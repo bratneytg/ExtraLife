@@ -82,15 +82,19 @@ public class UploadService {
         Set<String> shas = new HashSet<>();
         long total = 0;
         for (PreflightItem i : items) {
-            requireSha(i.sha256());
             total += i.size();
-            shas.add(i.sha256());
+            if (i.sha256() != null) {
+                requireSha(i.sha256());
+                shas.add(i.sha256());
+            }
         }
         Set<String> existing = new HashSet<>(assets.existingShas(device.id(), shas));
         long toUpload = 0;
         Set<String> counted = new HashSet<>();
         for (PreflightItem i : items) {
-            if (!existing.contains(i.sha256()) && counted.add(i.sha256())) {
+            if (i.sha256() == null) {
+                toUpload += i.size();
+            } else if (!existing.contains(i.sha256()) && counted.add(i.sha256())) {
                 long received = activeUpload(device.id(), i.sha256()).map(Row::received).orElse(0L);
                 toUpload += Math.max(0, i.size() - received);
             }

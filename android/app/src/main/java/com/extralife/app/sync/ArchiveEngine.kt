@@ -1,0 +1,170 @@
+package com.extralife.app.sync
+
+import com.extralife.app.data.db.ActivityDao
+import com.extralife.app.data.db.ActivityEntry
+import com.extralife.app.data.db.ItemState
+import com.extralife.app.data.db.MediaDao
+import com.extralife.app.data.db.MediaItem
+import com.extralife.app.data.settings.SettingsRepository
+import com.extralife.app.media.MediaIo
+import com.extralife.app.net.ApiClient
+import com.extralife.app.net.ApiException
+import com.extralife.app.net.AssetMetadata
+import com.extralife.app.net.InitRequest
+import com.extralife.app.net.PreflightItem
+import com.extralife.app.net.PreflightResponse
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import okhttp3.RequestBody.Companion.toRequestBody
+
+/**
+ * Motor de archivado: hash → subida por trozos reanudable → verificación en el PC → copia ligera.
+ * Nunca borra nada: solo deja los elementos en VERIFIED para que el usuario libere espacio.
+ */
+class ArchiveEngine(
+    private val dao: MediaDao,
+    private val activity: ActivityDao,
+    private val api: ApiClient,
+    private val io: MediaIo,
+    private val settings: SettingsRepository,
+) {
+
+    data class Progress(val done: Int, val total: Int, val currentName: String?, val bytesSent: Long, val bytesTotal: Long)
+    data class Outcome(val verified: Int, val failed: Int, val verifiedBytes: Long, val stoppedReason: String?)
+
+    /** Hash (con caché mientras el archivo no cambie). */
+    suspend fun ensureHash(item: MediaItem): MediaItem {
+        if (item.sha256 != null && item.shaForModified == item.dateModified) return item
+        val sha = io.sha256(item)
+        val updated = item.copy(sha256 = sha, shaForModified = item.dateModified)
+        dao.update(updated)
+        return updated
+    }
+
+    /** Comprobación de espacio en el PC para la selección (obligatoria antes de archivar). */
+    suspend fun preflight(items: List<MediaItem>): PreflightResponse =
+        api.preflight(items.map { PreflightItem(sha256 = it.sha256?.takeIf { _ -> it.shaForModified == it.dateModified }, size = it.size) })
+
+    suspend fun runQueue(
+        shouldContinue: suspend () -> String? = { null },
+        onProgress: suspend (Progress) -> Unit = {},
+    ): Outcome {
+        val queue = dao.pendingUploads()
+        if (queue.isEmpty()) return Outcome(0, 0, 0, null)
+        val totalBytes = queue.sumOf { it.size }
+        // Comprobación de espacio antes de empezar: si no cabe, no se sube nada.
+        val pre = preflight(queue)
+        if (!pre.allowed) {
+            log("SPACE", pre.reason ?: "Espacio insuficiente en el PC")
+            return Outcome(0, 0, 0, pre.reason ?: "Espacio insuficiente en el PC")
+        }
+        var verified = 0
+        var failed = 0
+        var verifiedBytes = 0L
+        var sentBefore = 0L
+        for ((i, original) in queue.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            shouldContinue()?.let { reason -> return Outcome(verified, failed, verifiedBytes, reason) }
+            val fresh = dao.get(original.id) ?: continue
+            if (fresh.state != ItemState.QUEUED && fresh.state != ItemState.UPLOADING) continue
+            try {
+                dao.setState(fresh.id, ItemState.UPLOADING)
+                uploadOne(fresh) { sent ->
+                    onProgress(Progress(i, queue.size, fresh.displayName, sentBefore + sent, totalBytes))
+                }
+                verified++
+                verifiedBytes += fresh.size
+            } catch (e: ApiException) {
+                if (e.code == 507 || e.error.error == "INSUFFICIENT_SPACE" || e.error.error == "PAUSED") {
+                    dao.setState(fresh.id, ItemState.QUEUED, e.error.message)
+                    log("STOP", e.error.message)
+                    return Outcome(verified, failed, verifiedBytes, e.error.message)
+                }
+                failed++
+                dao.setState(fresh.id, ItemState.FAILED, e.message)
+                log("ERROR", "${fresh.displayName}: ${e.error.message}")
+            } catch (e: java.io.IOException) {
+                // Red caída: se reanudará en el siguiente intento desde los bytes ya confirmados.
+                dao.setState(fresh.id, ItemState.QUEUED, e.message)
+                return Outcome(verified, failed, verifiedBytes, e.message ?: "Sin conexión con el PC")
+            } catch (e: Exception) {
+                failed++
+                dao.setState(fresh.id, ItemState.FAILED, e.message)
+                log("ERROR", "${fresh.displayName}: ${e.message}")
+            }
+            sentBefore += fresh.size
+            onProgress(Progress(i + 1, queue.size, null, sentBefore, totalBytes))
+        }
+        if (verified > 0) log("ARCHIVED", "$verified archivos verificados en el PC")
+        return Outcome(verified, failed, verifiedBytes, null)
+    }
+
+    private suspend fun uploadOne(start: MediaItem, onSent: suspend (Long) -> Unit) {
+        val item = ensureHash(start)
+        val sha = item.sha256!!
+        val meta = AssetMetadata(
+            originalName = item.displayName, relativePath = item.relativePath, volume = item.volume,
+            mimeType = item.mimeType, mediaType = item.mediaType, dateTaken = item.dateTaken,
+            dateModified = item.dateModified, dateAdded = item.dateAdded, width = item.width, height = item.height,
+            orientation = item.orientation, favorite = item.favorite, mediaStoreId = item.mediaStoreId,
+            bucketName = item.bucket,
+        )
+        var state = api.initUpload(InitRequest(sha, item.size, meta))
+        if (state.status == "ALREADY_STORED") {
+            markVerified(item, state.assetId!!)
+            return
+        }
+        val uploadId = state.uploadId!!
+        var offset = state.receivedBytes
+        val chunk = state.chunkSize.coerceIn(256 * 1024, 16 * 1024 * 1024)
+        val limit = settings.current().bandwidthKBps
+        while (offset < item.size) {
+            currentCoroutineContext().ensureActive()
+            val len = minOf(chunk.toLong(), item.size - offset).toInt()
+            val bytes = io.readChunk(item, offset, len)
+            val started = System.currentTimeMillis()
+            try {
+                state = api.putChunk(uploadId, offset, bytes.toRequestBody(api.octetType), ApiClient.sha256Hex(bytes))
+            } catch (e: ApiException) {
+                // Offset desincronizado o trozo dañado: el PC indica desde dónde seguir.
+                val rb = e.error.receivedBytes
+                if ((e.code == 409 || e.code == 422) && rb != null) {
+                    offset = rb; continue
+                }
+                throw e
+            }
+            offset = state.receivedBytes
+            dao.update(dao.get(item.id)!!.copy(uploadId = uploadId, bytesSent = offset))
+            onSent(offset)
+            if (limit > 0) {
+                val minMs = len * 1000L / (limit * 1024L)
+                val elapsed = System.currentTimeMillis() - started
+                if (elapsed < minMs) delay(minMs - elapsed)
+            }
+        }
+        try {
+            val done = api.complete(uploadId)
+            markVerified(item, done.assetId)
+        } catch (e: ApiException) {
+            if (e.error.error == "HASH_MISMATCH") {
+                // El PC descartó el archivo: se recalcula el hash por si el original cambió y se reintenta luego.
+                dao.update(dao.get(item.id)!!.copy(sha256 = null, shaForModified = null, uploadId = null, bytesSent = 0))
+            }
+            throw e
+        }
+    }
+
+    private suspend fun markVerified(item: MediaItem, assetId: Long) {
+        val s = settings.current()
+        val thumb = io.makeThumbnail(item, s.thumbSize, s.thumbQuality)
+        dao.update(
+            dao.get(item.id)!!.copy(
+                state = ItemState.VERIFIED, remoteAssetId = assetId, thumbPath = thumb, uploadId = null,
+                bytesSent = item.size, archivedAt = System.currentTimeMillis(), lastError = null,
+            )
+        )
+    }
+
+    suspend fun log(type: String, message: String) = activity.insert(ActivityEntry(type = type, message = message))
+}
