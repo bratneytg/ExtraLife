@@ -37,6 +37,7 @@ class ApiClient(private val pairingProvider: () -> Pairing?, private val modePro
     private val octet = "application/octet-stream".toMediaType()
 
     private var selected: Endpoint? = null
+    private var selectedMode: ConnectionMode? = null
     private var selectedAt = 0L
     @Volatile var lastRoute: String? = null
         private set
@@ -63,7 +64,10 @@ class ApiClient(private val pairingProvider: () -> Pairing?, private val modePro
 
     suspend fun pair(qr: QrPayload, deviceName: String, model: String): Pair<PairResult, Endpoint> = withContext(Dispatchers.IO) {
         var lastError: Exception? = null
-        for (e in qr.e) {
+        // También por cable: si el móvil está conectado al PC por USB, se vincula sin red.
+        val port = qr.e.firstOrNull { it.p }?.u?.let { runCatching { java.net.URI(it).port }.getOrNull() }?.takeIf { it > 0 } ?: 8443
+        val candidates = qr.e + QrEndpoint("usb", "https://127.0.0.1:$port", true)
+        for (e in candidates) {
             val client = clientFor(qr.fp, e.p)
             try {
                 val body = json.encodeToString(PairRequest(qr.c, deviceName, model)).toRequestBody(jsonType)
@@ -85,22 +89,38 @@ class ApiClient(private val pairingProvider: () -> Pairing?, private val modePro
         val (mode, custom) = modeProvider()
         val list = p.endpoints.toMutableList()
         if (custom.isNotBlank()) list += Endpoint("custom", custom.trimEnd('/'), pinned = !custom.contains(".ts.net") || custom.contains(":8443"))
+        list += usbEndpoint(p)
         return when (mode) {
             ConnectionMode.AUTO -> list.sortedBy { order(it.type) }
+            ConnectionMode.USB -> list.filter { it.type == "usb" }
             ConnectionMode.LAN -> list.filter { it.type == "lan" }
             ConnectionMode.TAILSCALE -> list.filter { it.type == "tailscale" || it.type == "magicdns" }
             ConnectionMode.FUNNEL -> list.filter { it.type == "funnel" || it.type == "custom" }
         }
     }
 
+    // El cable va primero: si no está conectado, 127.0.0.1 rechaza al instante y se prueba lo siguiente.
     private fun order(type: String) = when (type) {
-        "lan" -> 0; "tailscale" -> 1; "magicdns" -> 2; "funnel" -> 3; else -> 4
+        "usb" -> 0; "lan" -> 1; "tailscale" -> 2; "magicdns" -> 3; "funnel" -> 4; else -> 5
+    }
+
+    /**
+     * Cable USB: el PC ejecuta `adb reverse tcp:PUERTO tcp:PUERTO`, así que el puerto local del móvil llega al
+     * servidor por el cable. El tráfico no sale por ninguna red (ni Wi-Fi ni datos) y va cifrado con la misma
+     * huella fijada que las demás rutas.
+     */
+    private fun usbEndpoint(p: Pairing): Endpoint {
+        val port = p.endpoints.firstOrNull { it.pinned }?.url?.let { runCatching { java.net.URI(it).port }.getOrNull() }
+            ?.takeIf { it > 0 } ?: 8443
+        return Endpoint("usb", "https://127.0.0.1:$port", pinned = true)
     }
 
     suspend fun resolve(force: Boolean = false): Pair<Pairing, Endpoint> = withContext(Dispatchers.IO) {
         val p = pairingProvider() ?: throw IOException("El móvil no está vinculado con ningún PC")
         val cached = selected
-        if (!force && cached != null && System.currentTimeMillis() - selectedAt < 5 * 60_000) return@withContext p to cached
+        val mode = modeProvider().first
+        if (!force && cached != null && mode == selectedMode && System.currentTimeMillis() - selectedAt < 5 * 60_000) return@withContext p to cached
+        selectedMode = mode
         val candidates = endpointsInOrder(p)
         for (e in candidates) {
             try {
@@ -119,7 +139,9 @@ class ApiClient(private val pairingProvider: () -> Pairing?, private val modePro
         }
         selected = null
         lastRoute = null
-        throw IOException("PC no disponible (probadas ${candidates.size} direcciones). ¿Estás en casa o con Tailscale activo?")
+        val failedMode = modeProvider().first
+        throw IOException(if (failedMode == ConnectionMode.USB) "PC no disponible por cable: conecta el USB (con depuración USB activada) y abre ExtraLife en el PC"
+            else "PC no disponible (probadas ${candidates.size} direcciones). ¿Estás en casa, con Tailscale activo o con el cable conectado?")
     }
 
     fun invalidate() {

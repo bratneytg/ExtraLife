@@ -2,6 +2,7 @@ package com.extralife.server;
 
 import com.extralife.server.config.AppPaths;
 import com.extralife.server.config.TlsBootstrap;
+import com.extralife.server.system.DesktopWindow;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
@@ -24,6 +25,14 @@ public class ExtraLifeServerApplication {
 
     public static void main(String[] args) {
         Path dataDir = AppPaths.resolveDataDir();
+        // Segunda ejecución del .exe con ExtraLife ya en marcha: solo abrir su ventana.
+        boolean minimized = java.util.Arrays.asList(args).contains("--minimized");
+        if (!Boolean.getBoolean("extralife.headless") && DesktopWindow.alreadyRunning(8080)) {
+            if (!minimized) {
+                DesktopWindow.open(8080, "", dataDir);
+            }
+            return;
+        }
         AppPaths.prepare(dataDir);
         System.setProperty("extralife.data-dir", dataDir.toString());
         System.setProperty("spring.datasource.url", AppPaths.jdbcUrl(dataDir));

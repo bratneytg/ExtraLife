@@ -18,6 +18,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.work.WorkManager
 import com.extralife.app.ExtraLifeApp
 import com.extralife.app.R
+import com.extralife.app.data.settings.ConnectionMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,20 +42,24 @@ object Transfers {
         val g = (context.applicationContext as ExtraLifeApp).graph
         g.scope.launch {
             val s = g.settings.current()
-            if (userInitiated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val usb = s.connectionMode == ConnectionMode.USB
+            // Por cable el tráfico no usa ninguna red; aun así el trabajo del sistema necesita «alguna» red
+            // disponible. Si no hay ninguna (modo avión), se usa WorkManager sin condición de red.
+            if (userInitiated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && (!usb || hasAnyNetwork(context))) {
                 val bytes = g.db.media().pendingTransferBytes()
-                if (runCatching { scheduleUserInitiated(context, bytes, s.allowMobileData) }.isSuccess) return@launch
+                if (runCatching { scheduleUserInitiated(context, bytes, s.allowMobileData, usb) }.isSuccess) return@launch
             }
             WorkScheduler.upload(context, s, userInitiated)
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun scheduleUserInitiated(context: Context, bytes: Long, mobileData: Boolean) {
+    private fun scheduleUserInitiated(context: Context, bytes: Long, mobileData: Boolean, usb: Boolean) {
         val js = context.getSystemService(JobScheduler::class.java)
         // Cualquier red con Internet, INCLUIDA una VPN: con Tailscale activo la red del móvil es una VPN, y el
         // NetworkRequest por defecto exige NOT_VPN, con lo que el trabajo nunca arrancaría.
-        val network = NetworkRequest.Builder()
+        // Por cable: cualquier red (no se usa), sin exigir Internet ni red no medida.
+        val network = if (usb) NetworkRequest.Builder().clearCapabilities().build() else NetworkRequest.Builder()
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .apply {
@@ -74,6 +79,9 @@ object Transfers {
             .build()
         check(js.schedule(info) == JobScheduler.RESULT_SUCCESS) { "No se pudo programar la transferencia" }
     }
+
+    private fun hasAnyNetwork(context: Context) =
+        context.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork != null
 
     /** Detiene la transferencia y vacía las colas (lo ya verificado se conserva). */
     fun cancel(context: Context) {

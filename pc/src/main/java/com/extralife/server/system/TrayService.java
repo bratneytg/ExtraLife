@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 import java.awt.AWTException;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Desktop;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
 import java.awt.MenuItem;
@@ -22,7 +21,6 @@ import java.awt.RenderingHints;
 import java.awt.SystemTray;
 import java.awt.TrayIcon;
 import java.awt.image.BufferedImage;
-import java.net.URI;
 
 /** Icono en la bandeja del sistema con accesos rápidos al panel. */
 @Component
@@ -56,6 +54,10 @@ public class TrayService {
             open.addActionListener(e -> openPanel(""));
             MenuItem pair = new MenuItem("Vincular un móvil…");
             pair.addActionListener(e -> openPanel("#/vincular"));
+            MenuItem usb = new MenuItem("Cable USB…");
+            usb.addActionListener(e -> openPanel("#/usb"));
+            MenuItem archive = new MenuItem("Archivo de fotos…");
+            archive.addActionListener(e -> openPanel("#/archivo"));
             MenuItem quit = new MenuItem("Salir");
             quit.addActionListener(e -> {
                 SystemTray.getSystemTray().remove(icon);
@@ -63,6 +65,8 @@ public class TrayService {
             });
             menu.add(open);
             menu.add(pair);
+            menu.add(archive);
+            menu.add(usb);
             menu.addSeparator();
             menu.add(quit);
             icon = new TrayIcon(drawIcon(), "ExtraLife — archivo de fotos", menu);
@@ -85,16 +89,7 @@ public class TrayService {
     }
 
     public void openPanel(String fragment) {
-        try {
-            String url = "http://127.0.0.1:" + props.adminPort() + "/" + fragment;
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(new URI(url));
-            } else {
-                new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start();
-            }
-        } catch (Exception e) {
-            log.warn("No se pudo abrir el navegador: {}", e.getMessage());
-        }
+        DesktopWindow.open(props.adminPort(), fragment, java.nio.file.Path.of(props.dataDir()));
     }
 
     /** Versión simplificada del icono (baúl artístico) dibujada en Java2D para la bandeja. */

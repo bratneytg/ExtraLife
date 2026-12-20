@@ -62,11 +62,11 @@ private fun hasBothModes(l: AppLook) = l == AppLook.NITIDO || l == AppLook.AUROR
 
 /** Ajustes → Apariencia: tarjetas con una miniatura real de cada diseño y el modo claro/oscuro. */
 @Composable
-fun AppearanceSection(vm: MainViewModel, s: AppSettings) {
+fun AppearanceSection(vm: MainViewModel, s: AppSettings, showTitle: Boolean = true) {
     val current = runCatching { AppLook.valueOf(s.look) }.getOrDefault(AppLook.NITIDO)
     val mode = runCatching { DarkMode.valueOf(s.darkMode) }.getOrDefault(DarkMode.SYSTEM)
     val dark = LocalLook.current.dark
-    SectionTitle(stringResource(R.string.set_appearance))
+    if (showTitle) SectionTitle(stringResource(R.string.set_appearance))
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(AppLook.entries, key = { it.name }) { l ->
             LookTile(l, selected = l == current, dark = dark) { vm.updateSettings { it.copy(look = l.name) } }

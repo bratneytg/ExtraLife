@@ -21,6 +21,12 @@ spring:
   threads:
     virtual:
       enabled: true
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # El panel cambia con cada versión: que el navegador revalide siempre (no sirva un app.js viejo).
+          no-cache: true
 
 server:
   port: 8443

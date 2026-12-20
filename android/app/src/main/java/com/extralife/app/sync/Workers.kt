@@ -20,6 +20,7 @@ import com.extralife.app.R
 import com.extralife.app.data.db.ItemState
 import com.extralife.app.data.settings.AppSettings
 import com.extralife.app.data.settings.AutoScope
+import com.extralife.app.data.settings.ConnectionMode
 import com.extralife.app.domain.ArchiveRules
 import com.extralife.app.domain.Selection
 import java.time.LocalTime
@@ -31,8 +32,15 @@ object WorkScheduler {
     const val UPLOAD = "extralife-upload"
     const val SCAN_NOW = "extralife-scan-now"
 
+    /** Por cable no hace falta red: el tráfico va por USB (adb reverse). */
+    private fun network(s: AppSettings, allowMetered: Boolean) = when {
+        s.connectionMode == ConnectionMode.USB -> NetworkType.NOT_REQUIRED
+        allowMetered -> NetworkType.CONNECTED
+        else -> NetworkType.UNMETERED
+    }
+
     fun constraints(s: AppSettings) = Constraints.Builder()
-        .setRequiredNetworkType(if (s.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+        .setRequiredNetworkType(network(s, allowMetered = !s.wifiOnly))
         .setRequiresCharging(s.chargingOnly)
         .setRequiresBatteryNotLow(true)
         .build()
@@ -65,7 +73,7 @@ object WorkScheduler {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
             .setInputData(workDataOf(UploadWorker.KEY_USER to userInitiated))
         if (userInitiated) {
-            b.setConstraints(Constraints.Builder().setRequiredNetworkType(if (s.allowMobileData) NetworkType.CONNECTED else NetworkType.UNMETERED).build())
+            b.setConstraints(Constraints.Builder().setRequiredNetworkType(network(s, allowMetered = s.allowMobileData)).build())
             b.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         } else {
             b.setConstraints(constraints(s))

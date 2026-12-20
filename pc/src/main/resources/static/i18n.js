@@ -17,7 +17,9 @@ window.I18N = {
       'Arrancar con Windows': 'Start with Windows', 'Idioma': 'Language', 'Nombre del PC': 'PC name',
       'Verificar ahora': 'Verify now', 'Copiar ahora': 'Back up now', 'Exportar registros': 'Export logs',
       'Reconstruir índice': 'Rebuild index', 'Activar Funnel': 'Enable Funnel', 'Desactivar Funnel': 'Disable Funnel',
-      'Guardado': 'Saved', 'Carpetas': 'Folders', 'Todos': 'All', 'Cargar más': 'Load more'
+      'Guardado': 'Saved', 'Carpetas': 'Folders', 'Todos': 'All', 'Cargar más': 'Load more',
+      'Cable USB': 'USB cable', 'Conectado': 'Connected', 'Almacenamiento': 'Storage',
+      'General': 'General', 'Transferencias': 'Transfers', 'Integridad': 'Integrity', 'Sistema': 'System'
     }
   }
 };

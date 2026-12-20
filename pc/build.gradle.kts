@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.extralife"
-version = "0.1.0"
+version = "0.5.0"
 
 // Compila para Java 21 con cualquier JDK >= 21 (en este PC: JDK 23)
 java {
@@ -70,7 +70,8 @@ tasks.register<Exec>("jpackage") {
         "--main-jar", "extralife-server.jar",
         "--dest", out.absolutePath,
         "--java-options", "-Xmx1g",
-        "--java-options", "-Dfile.encoding=UTF-8"
+        "--java-options", "-Dfile.encoding=UTF-8",
+        "--icon", file("src/main/packaging/ExtraLife.ico").absolutePath
     )
     if (type != "app-image") {
         args += listOf("--win-menu", "--win-shortcut", "--win-per-user-install", "--win-dir-chooser")

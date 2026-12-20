@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.map
 enum class AgeUnit { DAYS, WEEKS, MONTHS }
 enum class ScanFrequency(val hours: Long) { HOURS_6(6), HOURS_12(12), DAILY(24), WEEKLY(168) }
 enum class DeleteMode { TRASH, DELETE }
-enum class ConnectionMode { AUTO, LAN, TAILSCALE, FUNNEL }
+/** USB: por el cable (adb reverse al puerto del PC), sin pasar por Wi-Fi ni datos móviles. */
+enum class ConnectionMode { AUTO, USB, LAN, TAILSCALE, FUNNEL }
 /** Qué archiva el modo automático: toda la galería (con umbral) o un rango de fechas. */
 enum class AutoScope { GALLERY, DATE_RANGE }
 

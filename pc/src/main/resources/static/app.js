@@ -43,7 +43,7 @@ async function guard(fn) { try { await fn(); } catch (e) { toast(e.message, true
 
 const views = {
   async '/'() {
-    const s = await api('/status');
+    const [s, usb] = await Promise.all([api('/status'), api('/usb')]);
     const used = s.diskTotal ? (1 - s.diskFree / s.diskTotal) : 0;
     const level = s.diskFree < s.minFreeBytes * 2 ? 'danger' : used > .85 ? 'warn' : '';
     const devs = s.devices.filter(d => d.hasToken && !d.revoked);
@@ -66,6 +66,11 @@ const views = {
           <div class="actions" style="margin-top:10px">
             <button id="pause">${s.receivingPaused ? 'Reanudar recepción' : 'Pausar recepción'}</button>
           </div>
+        </div>
+        <div class="card"><h3>${t('Cable USB')}</h3>
+          <div class="kpi">${usb.phones.filter(p => p.bridged).length ? t('Conectado') : '—'}</div>
+          <div class="muted">${usb.phones.filter(p => p.bridged).map(p => esc(p.model || p.serial)).join(', ') || (usb.adbFound ? 'Ningún móvil por cable' : 'adb no encontrado')}</div>
+          <div class="actions" style="margin-top:10px"><a href="#/usb"><button>Ver</button></a></div>
         </div>
         <div class="card"><h3>${t('Dispositivos vinculados')}</h3>
           <div class="kpi">${devs.length}</div>
@@ -217,6 +222,48 @@ const views = {
     document.getElementById('fStatus').onclick = () => guard(async () => out(await api('/funnel')));
   },
 
+  async '/usb'() {
+    const [u, set] = await Promise.all([api('/usb'), api('/settings')]);
+    const phones = u.phones || [];
+    $view.innerHTML = `<h1>${t('Cable USB')}</h1>
+      <div class="card stack">
+        <p>Transfiere las fotos por el cable, <b>sin Wi-Fi ni datos móviles</b>. ExtraLife detecta el móvil conectado y abre solo
+        un túnel <code>adb reverse</code> al puerto ${u.port}; el tráfico sigue cifrado con el certificado de este PC.</p>
+        <div><span class="dot ${u.enabled && u.adbFound ? 'on' : ''}"></span>${!u.enabled ? 'Desactivado'
+          : u.adbFound ? 'Buscando móviles por USB cada 4 s' : 'No se encuentra adb.exe'}</div>
+        ${u.adbPath ? `<div class="muted">adb: ${esc(u.adbPath)}</div>` : ''}
+        ${u.error ? `<span class="badge danger">${esc(u.error)}</span>` : ''}
+      </div>
+      <h2>Móviles conectados</h2>
+      <div class="card">${phones.length ? `<table><thead><tr><th>Móvil</th><th>Número de serie</th><th>Estado</th></tr></thead><tbody>
+        ${phones.map(p => `<tr><td><span class="dot ${p.bridged ? 'on' : ''}"></span>${esc(p.model || '—')}</td><td class="muted">${esc(p.serial)}</td>
+          <td>${p.bridged ? '<span class="badge ok">Listo: conexión por cable</span>' : `<span class="badge warn">${esc(p.error || p.state)}</span>`}</td></tr>`).join('')}
+        </tbody></table>` : `<span class="muted">Ningún móvil conectado por USB con la depuración activada</span>`}
+        <div class="actions" style="margin-top:12px"><button id="usbRefresh">Buscar ahora</button></div></div>
+      <h2>Cómo usarlo</h2>
+      <div class="card stack"><ol style="margin:0;padding-left:20px;line-height:1.7">
+        <li>En el móvil activa las <b>Opciones para desarrolladores</b> (Ajustes → Información del teléfono → toca 7 veces «Número de compilación»).</li>
+        <li>En Ajustes → Sistema → Opciones para desarrolladores, activa <b>Depuración USB</b>.</li>
+        <li>Conecta el cable y acepta en el móvil «¿Permitir depuración USB?» (marca «Permitir siempre desde este ordenador»).</li>
+        <li>En la app ExtraLife del móvil: Ajustes → Conexión con el PC → <b>Cable USB</b>. Con «Automática» también se usa el cable si está conectado.</li>
+      </ol><p class="muted">No uses a la vez apps de anclaje inverso como Gnirehtet si quieres Tailscale: Android solo admite una VPN activa. El cable no necesita ninguna.</p></div>
+      <h2>Opciones</h2>
+      <div class="card">
+        <div class="setting"><div>Conexión por cable<div class="muted">Detecta móviles y abre el túnel automáticamente</div></div>
+          <label class="switch"><input type="checkbox" id="usbOn" ${set['usb.enabled'] === 'true' ? 'checked' : ''}><span></span></label></div>
+        <div class="setting"><div>Ruta de adb.exe<div class="muted">Vacío = buscar en el SDK de Android, junto a la aplicación y en el PATH.
+          Se descarga con «Android SDK Platform-Tools» de developer.android.com.</div></div>
+          <input type="text" id="adbPath" placeholder="C:\platform-tools\adb.exe" value="${esc(set['usb.adbPath'])}"></div>
+        <div class="actions" style="margin-top:12px"><button class="primary" id="usbSave">${t('Guardar')}</button></div>
+      </div>`;
+    document.getElementById('usbRefresh').onclick = () => guard(async () => { await api('/usb/refresh', { method: 'POST' }); route(true); });
+    document.getElementById('usbSave').onclick = () => guard(async () => {
+      await api('/settings', { method: 'PUT', body: { 'usb.enabled': String(chk('usbOn')), 'usb.adbPath': val('adbPath') } });
+      await api('/usb/refresh', { method: 'POST' }); toast(t('Guardado')); route(true);
+    });
+    every(4000, () => { if (location.hash === '#/usb' && !document.activeElement.matches('input')) route(true); });
+  },
+
   async '/actividad'() {
     $view.innerHTML = `<h1>${t('Actividad')}</h1>
       <div class="actions" style="margin-bottom:12px"><a href="/admin/api/logs/export"><button>${t('Exportar registros')}</button></a></div>
@@ -226,30 +273,41 @@ const views = {
 
   async '/ajustes'() {
     const s = await api('/settings');
-    const tab = sessionStorage.getItem('settingsTab') || 'basic';
+    const openGroup = sessionStorage.getItem('settingsGroup') || 'storage';
+    const group = (id, icon, title, summary, body) => `<details class="group" data-group="${id}" ${openGroup === id ? 'open' : ''}>
+        <summary><span class="ico">${icon}</span><span class="gt"><b>${t(title)}</b><span class="muted">${summary}</span></span></summary>
+        <div class="gbody">${body}</div></details>`;
     $view.innerHTML = `<h1>${t('Ajustes')}</h1>
-      <div class="tabs"><button data-tab="basic" class="${tab === 'basic' ? 'active' : ''}">${t('Básicos')}</button>
-        <button data-tab="adv" class="${tab === 'adv' ? 'active' : ''}">${t('Avanzados')}</button></div>
-      <div class="card" id="basic" style="${tab === 'basic' ? '' : 'display:none'}">
+      ${group('storage', '💾', 'Almacenamiento', esc(s['archive.root']), `
         <div class="setting"><div>${t('Directorio raíz')}<div class="muted">Dónde se guardan las fotos. Si apuntas a un archivo de ExtraLife ya existente, se reconstruye el índice.</div></div>
           <input type="text" id="root" value="${esc(s['archive.root'])}"></div>
+        <div class="setting"><div>Espacio mínimo libre que se respeta (GB)<div class="muted">El PC rechaza archivados que lo invadan</div></div><input type="number" step="0.5" min="0" id="minFree" value="${(Number(s['space.minFreeBytes']) / 1073741824).toFixed(1)}"></div>
+        <div class="setting"><div>Margen adicional (% de la selección)<div class="muted">Espacio extra exigido sobre lo que ocupa cada envío</div></div><input type="number" min="0" max="100" id="margin" value="${esc(s['space.marginPercent'])}"></div>`)}
+      ${group('general', '🖥️', 'General', esc(s['server.name']) + (s.autostart ? ' · arranca con Windows' : ''), `
         <div class="setting"><div>${t('Nombre del PC')}<div class="muted">Se muestra en el móvil</div></div><input type="text" id="name" value="${esc(s['server.name'])}"></div>
         <div class="setting"><div>${t('Arrancar con Windows')}<div class="muted">Se inicia minimizado en la bandeja del sistema</div></div>
           <label class="switch"><input type="checkbox" id="auto" ${s.autostart ? 'checked' : ''} ${s.autostartSupported ? '' : 'disabled'}><span></span></label></div>
-        <div class="setting"><div>${t('Idioma')}</div><select id="lang"><option value="es">Español</option><option value="en">English</option></select></div>
-        <div class="setting"><div>Verificación periódica de integridad</div><label class="switch"><input type="checkbox" id="intOn" ${s['integrity.enabled'] === 'true' ? 'checked' : ''}><span></span></label></div>
-      </div>
-      <div class="card" id="adv" style="${tab === 'adv' ? '' : 'display:none'}">
-        <div class="setting"><div>Espacio mínimo libre que se respeta (GB)<div class="muted">El PC rechaza archivados que lo invadan</div></div><input type="number" step="0.5" min="0" id="minFree" value="${(Number(s['space.minFreeBytes']) / 1073741824).toFixed(1)}"></div>
-        <div class="setting"><div>Margen adicional (% de la selección)</div><input type="number" min="0" max="100" id="margin" value="${esc(s['space.marginPercent'])}"></div>
-        <div class="setting"><div>Tamaño de trozo de subida (MB)</div><input type="number" min="1" max="16" id="chunk" value="${Number(s['upload.chunkSize']) / 1048576}"></div>
-        <div class="setting"><div>Intervalo de verificación (días)</div><input type="number" min="1" id="intDays" value="${esc(s['integrity.intervalDays'])}"></div>
+        <div class="setting"><div>${t('Idioma')}</div><select id="lang"><option value="es">Español</option><option value="en">English</option></select></div>`)}
+      ${group('transfer', '⇅', 'Transferencias', s['upload.paused'] === 'true' ? 'Recepción en pausa' : 'Recibiendo · trozos de ' + Number(s['upload.chunkSize']) / 1048576 + ' MB', `
+        <div class="setting"><div>Recibir fotos del móvil<div class="muted">Desactívalo para pausar todos los envíos (se reanudan solos)</div></div>
+          <label class="switch"><input type="checkbox" id="recv" ${s['upload.paused'] === 'true' ? '' : 'checked'}><span></span></label></div>
+        <div class="setting"><div>Tamaño de trozo de subida (MB)<div class="muted">Cada trozo se verifica con SHA-256; si se corta, se reanuda desde el último</div></div><input type="number" min="1" max="16" id="chunk" value="${Number(s['upload.chunkSize']) / 1048576}"></div>
+        <div class="setting"><div>Conexión por cable USB</div><div><a href="#/usb">Opciones del cable USB →</a></div></div>`)}
+      ${group('integrity', '🛡️', 'Integridad', s['integrity.enabled'] === 'true' ? 'Cada ' + esc(s['integrity.intervalDays']) + ' días' : 'Desactivada', `
+        <div class="setting"><div>Verificación periódica de integridad<div class="muted">Recalcula el SHA-256 de todo el archivo</div></div><label class="switch"><input type="checkbox" id="intOn" ${s['integrity.enabled'] === 'true' ? 'checked' : ''}><span></span></label></div>
+        <div class="setting"><div>Intervalo de verificación (días)</div><input type="number" min="1" id="intDays" value="${esc(s['integrity.intervalDays'])}"></div>`)}
+      ${group('system', 'ℹ️', 'Sistema', 'Datos de la aplicación y API', `
         <div class="setting"><div>Directorio de datos de la aplicación<div class="muted">Base de datos, certificado y registros (no contiene fotos)</div></div><div class="muted">${esc(s.dataDir)}</div></div>
-        <div class="setting"><div>Documentación de la API</div><div><a href="/swagger-ui.html" target="_blank">Swagger UI</a> · <a href="/v3/api-docs/v1-movil" target="_blank">OpenAPI JSON</a></div></div>
-      </div>
+        <div class="setting"><div>Registros</div><div><a href="/admin/api/logs/export">${t('Exportar registros')}</a></div></div>
+        <div class="setting"><div>Documentación de la API</div><div><a href="/swagger-ui.html" target="_blank">Swagger UI</a> · <a href="/v3/api-docs/v1-movil" target="_blank">OpenAPI JSON</a></div></div>`)}
       <div class="actions" style="margin-top:16px"><button class="primary" id="save">${t('Guardar')}</button></div>`;
     document.getElementById('lang').value = s['ui.language'] || 'es';
-    $view.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sessionStorage.setItem('settingsTab', b.dataset.tab); route(); });
+    $view.querySelectorAll('details.group').forEach(d => d.addEventListener('toggle', () => {
+      if (d.open) {
+        sessionStorage.setItem('settingsGroup', d.dataset.group);
+        $view.querySelectorAll('details.group').forEach(o => { if (o !== d) o.open = false; });
+      }
+    }));
     document.getElementById('auto').onchange = (e) => guard(async () => {
       await api('/autostart', { method: 'PUT', body: { enabled: e.target.checked } }); toast(t('Guardado'));
     });
@@ -260,7 +318,8 @@ const views = {
         'archive.root': root, 'server.name': val('name'), 'ui.language': val('lang'),
         'integrity.enabled': String(chk('intOn')), 'integrity.intervalDays': val('intDays'),
         'space.minFreeBytes': String(Math.round(Number(val('minFree')) * 1073741824)),
-        'space.marginPercent': val('margin'), 'upload.chunkSize': String(Math.round(Number(val('chunk')) * 1048576))
+        'space.marginPercent': val('margin'), 'upload.chunkSize': String(Math.round(Number(val('chunk')) * 1048576)),
+        'upload.paused': String(!chk('recv'))
       } });
       I18N.lang = val('lang'); toast(t('Guardado')); applyNav(); route();
     });
@@ -304,8 +363,10 @@ async function gallery(deviceId, folder, afterId, append) {
 
 function applyNav() {
   document.querySelectorAll('.nav a[data-route]').forEach(a => {
-    if (!a.dataset.es) a.dataset.es = a.textContent;
-    a.textContent = t(a.dataset.es);
+    const lbl = a.querySelector('.lbl');
+    if (!a.dataset.es) a.dataset.es = lbl.textContent;
+    lbl.textContent = t(a.dataset.es);
+    a.title = lbl.textContent;
   });
 }
 

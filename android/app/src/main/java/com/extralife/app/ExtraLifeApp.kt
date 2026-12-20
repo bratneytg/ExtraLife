@@ -59,7 +59,7 @@ class ExtraLifeApp : Application(), Configuration.Provider, coil.ImageLoaderFact
         // Reprograma el escaneo periódico cuando cambian los ajustes de automatización.
         graph.scope.launch {
             graph.settings.flow
-                .map { listOf(it.autoEnabled, it.scanFrequency, it.wifiOnly, it.chargingOnly) to it }
+                .map { listOf(it.autoEnabled, it.scanFrequency, it.wifiOnly, it.chargingOnly, it.connectionMode) to it }
                 .distinctUntilChanged { a, b -> a.first == b.first }
                 .collect { (_, s) -> WorkScheduler.apply(this@ExtraLifeApp, s) }
         }

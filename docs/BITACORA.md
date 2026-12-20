@@ -1,5 +1,31 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Cable USB, Ajustes desplegables y .exe de Windows (0.5.0)
+### Petición
+Sin Wi-Fi en el móvil, la copia de la galería gastaría la tarifa de datos: opción para elegir entre cable y Tailscale. Un .exe funcional de la app de Windows, con muchas opciones navegables. Revisar las opciones de la app Android que no estaban implementadas y organizar los apartados en desplegables.
+
+### Hecho
+- Al ir a instalar, el móvil ya tenía la **0.4.2** (hecha en otra sesión desde el móvil). Se partió de ahí y se subió a **0.5.0** (`versionCode` 4).
+- **Cable USB**:
+  - PC: `UsbBridgeService` localiza `adb.exe` y cada 4 s ejecuta `adb reverse tcp:8443 tcp:8443` para cada móvil autorizado. Registra la conexión en la actividad.
+  - Android: ruta sintética `usb` (`https://127.0.0.1:<puerto>`, con huella fijada) en `ApiClient`. Es el modo `ConnectionMode.USB`, y en Automática va primero.
+  - En modo USB el trabajo de transferencia del sistema no exige Internet ni red no medida: `NetworkRequest` sin capacidades, o WorkManager con `NOT_REQUIRED` si no hay ninguna red. El automático hace lo mismo.
+  - **Verificado**: el PC detecta el Pixel 8 Pro («bridged»). La app 0.5.0 contactó con el PC a las 02:02 con Tailscale desconectado en el móvil y sin Wi-Fi, así que fue por el cable.
+- **Gnirehtet**: no es compatible a la vez con Tailscale (ambos son VPN y Android solo permite una), y no hace falta para el cable.
+- **Ajustes Android** en apartados desplegables con resumen. Auditoría de opciones:
+  - el alcance «Fechas» del automático no tenía selector de fechas (`rangeFrom`/`rangeTo` nunca se fijaban): añadido;
+  - «Acerca de» decía 0.1.0: ahora lee la versión real;
+  - el resto (reglas, frecuencia, cargando, franja, subir automáticamente, copia ligera, borrado, ancho de banda, conexión) estaba conectado de verdad.
+- **PC**:
+  - `ExtraLife-Setup-0.5.0.exe` con IExpress (`build-installer.ps1` + `installer/setup.ps1`) y `ExtraLife.ico` generado por `tools/MakeIcon.java`;
+  - ventana propia con Edge `--app`; una segunda ejecución solo abre la ventana;
+  - panel con página Cable USB, iconos en la navegación y Ajustes en grupos desplegables;
+  - `install-windows.ps1` espera a que se cierre la versión anterior antes de borrar.
+- **Taildrop** falló («502 Bad Gateway») porque Tailscale del móvil no respondía, así que se instaló por cable.
+
+### Pendiente de comprobar en el móvil
+El móvil estaba bloqueado, así que no se pudo revisar la pantalla de Ajustes nueva ni lanzar una migración real por cable desde la app.
+
 ## 2026-12-19 — Cierres, copia de una foto al PC y «Atrás» en la selección (0.4.1–0.4.2)
 ### Petición
 La app falla y se cierra a menudo. Opción dentro de la foto para hacer la copia en el PC. Al tocar «Atrás» con fotos seleccionadas, quitar la selección en lugar de cerrar la app.

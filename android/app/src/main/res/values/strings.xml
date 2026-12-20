@@ -194,7 +194,7 @@
     <string name="conn_lan">Solo Wi-Fi de casa</string>
     <string name="conn_tailscale">Tailscale</string>
     <string name="conn_funnel">Funnel</string>
-    <string name="conn_desc">Automática prueba en orden: red local → Tailscale (necesita la app Tailscale en el móvil) → Tailscale Funnel (sin app, si lo activas en el PC). Todo va cifrado y las fotos solo se guardan en tu PC.</string>
+    <string name="conn_desc">Prueba en orden: cable USB → Wi-Fi de casa → Tailscale → Funnel, y usa la primera que responda. Si quitas el cable puede seguir por Tailscale con datos móviles (según el apartado Datos móviles). Todo va cifrado y las fotos solo se guardan en tu PC.</string>
     <string name="conn_custom">URL adicional (Funnel u otra)</string>
     <string name="set_auto_scope">Qué archiva el modo automático</string>
     <string name="set_auto_upload">Subir automáticamente</string>
@@ -203,7 +203,7 @@
     <string name="set_thumb_size">Tamaño máximo: %1$d px</string>
     <string name="set_thumb_quality">Calidad JPEG: %1$d</string>
     <string name="set_bandwidth">Límite de ancho de banda</string>
-    <string name="about">ExtraLife 0.1.0 · Código abierto · Tus fotos solo se guardan en tu PC.</string>
+    <string name="about">ExtraLife %1$s · Código abierto · Tus fotos solo se guardan en tu PC, nunca en servidores de terceros.</string>
 
     <!-- Notificaciones -->
     <string name="channel_progress">Progreso del archivado</string>
@@ -300,4 +300,24 @@
     <string name="crash_title">La app se cerró por un error</string>
     <string name="crash_body">Pulsa Compartir y envía este informe para poder arreglarlo.</string>
     <string name="crash_close">Cerrar</string>
+    <!-- 0.5.0: cable USB y ajustes agrupados -->
+    <string name="conn_usb">Cable USB</string>
+    <string name="conn_usb_desc">Solo por el cable: no gasta Wi-Fi ni datos móviles. Conecta el móvil al PC con la depuración USB activada (Ajustes → Sistema → Opciones para desarrolladores) y acepta el aviso en el móvil; ExtraLife del PC abre el túnel solo. Si quitas el cable, la transferencia espera y sigue al volver a conectarlo. Va cifrado igual que por red.</string>
+    <string name="conn_lan_desc">Solo por la Wi-Fi de casa (misma red que el PC). En el PC la red debe ser «privada» para que el cortafuegos permita la conexión.</string>
+    <string name="conn_tailscale_desc">Solo por Tailscale, desde cualquier sitio (necesita la app Tailscale activa en el móvil y en el PC). Con Wi-Fi o, si lo permites, con datos móviles.</string>
+    <string name="conn_funnel_desc">Por Tailscale Funnel: sin la app Tailscale en el móvil, si lo activas en el PC. Puedes añadir una URL adicional.</string>
+    <string name="conn_routes">Rutas conocidas de este PC:</string>
+    <string name="set_mobile_sum_usb">No se usan: conexión por cable</string>
+    <string name="set_mobile_sum_all">Permitidos siempre</string>
+    <string name="set_mobile_sum_manual">Solo cuando archivas o restauras tú</string>
+    <string name="set_mobile_sum_none">Solo con Wi-Fi</string>
+    <string name="set_mobile_usb_note">Con «Cable USB» las transferencias no usan datos móviles aunque estén permitidos.</string>
+    <string name="set_rules_sum">Más de %1$d %2$s</string>
+    <string name="off">Desactivado</string>
+    <string name="pick_dates">Elegir fechas</string>
+    <string name="set_thumb_desc">Al liberar espacio, el móvil conserva esta versión reducida de cada foto para verla sin conexión; el original queda en el PC.</string>
+    <string name="set_transfers">Transferencias</string>
+    <string name="background_limited">segundo plano limitado</string>
+    <string name="set_bandwidth_desc">Limita la velocidad de subida al PC (0 = sin límite). Útil con datos móviles.</string>
+    <string name="set_system">Sistema</string>
 </resources>

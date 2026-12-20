@@ -8,6 +8,24 @@
 
 ## 1. Servidor de PC
 
+### Instalador de un solo archivo (recomendado)
+
+```powershell
+cd pc
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-23"
+.\gradlew.bat build jpackage
+powershell -ExecutionPolicy Bypass -File .\build-installer.ps1
+```
+
+Genera `pc\build\installer\ExtraLife-Setup-<versión>.exe` (unos 106 MB, incluye Java). Se crea con **IExpress**, que viene con Windows, así que no hace falta WiX ni Inno Setup. Al ejecutarlo:
+- instala para tu usuario, sin pedir administrador, en `%LOCALAPPDATA%\Programs\ExtraLife`;
+- crea accesos directos en el escritorio y en el menú Inicio, y lo registra en **Configuración → Aplicaciones**, desde donde se desinstala;
+- al actualizar, cierra la versión anterior; los datos, la vinculación y las fotos **se conservan**.
+
+`ExtraLife.exe` abre el panel en **su propia ventana**, sin pestañas ni barra de direcciones (modo aplicación de Edge, o de Chrome si no hay Edge). Si ya está en marcha, volver a abrirlo solo muestra la ventana.
+
+### Instalación manual (desarrollo)
+
 ```powershell
 cd pc
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-23"
@@ -30,6 +48,16 @@ curl.exe -k https://127.0.0.1:8443/api/v1/ping
 ```
 
 La documentación de la API está en `http://127.0.0.1:8080/swagger-ui.html`.
+
+## 1 bis. Conexión por cable USB (sin Wi-Fi ni datos)
+
+1. En el móvil: activa las **Opciones para desarrolladores** y, dentro, la **Depuración USB**.
+2. En el PC hace falta `adb.exe` (Android SDK Platform-Tools). ExtraLife lo busca en el SDK de Android (`%LOCALAPPDATA%\Android\Sdk\platform-tools`), en `ANDROID_HOME`, en `C:\platform-tools`, junto a la aplicación y en el `PATH`. También se puede indicar la ruta en el panel → **Cable USB**.
+3. Conecta el cable y acepta en el móvil «¿Permitir depuración USB?».
+4. ExtraLife del PC ejecuta cada 4 s `adb reverse tcp:8443 tcp:8443` para cada móvil autorizado. El panel → **Cable USB** muestra el estado.
+5. En la app del móvil: Ajustes → Conexión con el PC → **Cable USB** (o **Automática**, que prueba el cable primero).
+
+El tráfico va por `https://127.0.0.1:8443` en el móvil, con la misma huella de certificado fijada, así que sigue cifrado. No usa ninguna red: ni consume datos móviles ni necesita Wi-Fi. Con «Cable USB», si se desconecta el cable la transferencia espera y se reanuda sola al volver a conectarlo. Gnirehtet no hace falta, y no puede estar activo a la vez que Tailscale (Android solo admite una VPN).
 
 ## 2. App Android (Pixel 8 Pro)
 

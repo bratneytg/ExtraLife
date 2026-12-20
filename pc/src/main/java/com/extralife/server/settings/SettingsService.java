@@ -32,13 +32,15 @@ public class SettingsService {
     public static final String SERVER_NAME = "server.name";
     public static final String LANGUAGE = "ui.language";
     public static final String RECEIVING_PAUSED = "upload.paused";
+    public static final String USB_ENABLED = "usb.enabled";
+    public static final String USB_ADB_PATH = "usb.adbPath";
 
     /** Ajustes que el panel puede leer y modificar (el resto son internos). */
     public static final List<String> EDITABLE = List.of(
             ARCHIVE_ROOT, MIN_FREE_BYTES, MARGIN_PERCENT, CHUNK_SIZE,
             INTEGRITY_ENABLED, INTEGRITY_INTERVAL_DAYS,
             BACKUP_ENABLED, BACKUP_TARGET, BACKUP_HOUR,
-            SERVER_NAME, LANGUAGE, RECEIVING_PAUSED);
+            SERVER_NAME, LANGUAGE, RECEIVING_PAUSED, USB_ENABLED, USB_ADB_PATH);
 
     private final JdbcTemplate jdbc;
     private final ExtraLifeProperties props;
@@ -64,6 +66,8 @@ public class SettingsService {
         d.put(LANGUAGE, "es");
         d.put(RECEIVING_PAUSED, "false");
         d.put(FUNNEL_ENABLED, "false");
+        d.put(USB_ENABLED, "true");
+        d.put(USB_ADB_PATH, "");
         return d;
     }
 

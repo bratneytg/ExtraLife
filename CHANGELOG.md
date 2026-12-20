@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 — 2026-12-20
+### App Android
+- Conexión por **cable USB**: nuevo modo «Cable USB» (y «Automática» prueba el cable primero). Va por `adb reverse` sin usar Wi-Fi ni datos, con la misma huella fijada. La transferencia no exige red en ese modo, y la vinculación también puede hacerse por cable.
+- **Ajustes** reorganizados en apartados desplegables (uno abierto a la vez), cada uno con un resumen de su estado: Conexión, Datos móviles, Apariencia, Reglas, Archivado automático, Copia ligera, Liberar espacio, Transferencias y Sistema
+- Revisión de opciones: el alcance «Fechas» del archivado automático no tenía forma de elegir las fechas (ahora hay selector); la versión en «Acerca de» estaba fija en 0.1.0; las rutas se muestran con nombre legible
+### PC
+- **Instalador `.exe`** de un solo archivo (IExpress): accesos directos, desinstalación desde Configuración y conserva los datos al actualizar
+- El panel se abre en **ventana propia** (modo aplicación de Edge o Chrome) con icono del baúl; una segunda ejecución solo muestra la ventana
+- **Cable USB**: detecta móviles por adb y abre el túnel solo; página nueva en el panel y tarjeta en Inicio
+- Panel: iconos en la navegación (también en ventana estrecha), Ajustes en grupos desplegables, interruptor para pausar la recepción y sin caché de versiones viejas
+- Menú de la bandeja con Archivo y Cable USB
+
 ## 0.4.0 — 2026-12-19
 - Cinco diseños a elegir: Nítido (estilo iPhone, predeterminado), Papel, Grafito, Terminal y Aurora; modo claro/oscuro
 - Datos móviles configurables (manual y automático)

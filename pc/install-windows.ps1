@@ -9,7 +9,12 @@ $ErrorActionPreference = "Stop"
 if (-not (Test-Path "$Source\ExtraLife.exe")) {
     throw "No se encuentra $Source\ExtraLife.exe. Ejecuta antes: .\gradlew.bat jpackage"
 }
-Get-Process ExtraLife -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Target*" } | Stop-Process -Force
+$running = Get-Process ExtraLife -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Target*" }
+if ($running) {
+    $running | Stop-Process -Force
+    $running | Wait-Process -Timeout 20 -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 1   # Windows tarda un instante en soltar los ficheros
+}
 if (Test-Path $Target) { Remove-Item -Recurse -Force $Target }
 New-Item -ItemType Directory -Force $Target | Out-Null
 Copy-Item -Recurse "$Source\*" $Target
