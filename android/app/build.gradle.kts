@@ -15,8 +15,8 @@ android {
         // Android 11+: solicitudes de borrado/papelera de MediaStore y RELATIVE_PATH.
         minSdk = 30
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.8.1"
+        versionCode = 16
+        versionName = "0.8.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -80,6 +80,8 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.6.1")
     // Copia ligera en vídeo y editor de vídeo (recodificación por hardware)
     implementation("androidx.media3:media3-transformer:1.6.1")
+    // Reproducir vídeos directamente desde el PC (mismo cliente HTTPS con huella fijada)
+    implementation("androidx.media3:media3-datasource-okhttp:1.6.1")
     implementation("androidx.media3:media3-effect:1.6.1")
     implementation("androidx.exifinterface:exifinterface:1.4.1")
     implementation("androidx.activity:activity-compose:1.10.1")

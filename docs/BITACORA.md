@@ -1,5 +1,30 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Reproducción de vídeos, icono nuevo y vídeos en el panel (0.8.1–0.8.2 · PC 0.8.0)
+### 0.8.1: la subida se atascaba con los vídeos
+- Causa: `markVerified` creaba el vídeo reducido dentro de la subida, y algunos vídeos de WhatsApp (GIF animados de 70–200 KB) dejaban la recodificación atascada minutos (huecos de 196 s y 408 s entre archivos). Con 3 subidas en paralelo se bloqueaban las 3.
+- Arreglo: el vídeo se marca VERIFIED en cuanto el PC lo confirma, y `PreviewWorker` crea el reducido aparte:
+  - con límite de tiempo (3 veces la duración, mínimo 120 s); si no da tiempo, `previewPath = ""` y queda el fotograma;
+  - los vídeos ya ligeros se copian sin recodificar.
+
+### 0.8.2 / PC 0.8.0
+- **Vídeos en la nube que no se reproducían**: sin vídeo reducido, el visor intentaba restaurar el original entero. Ahora:
+  - con reducido se reproduce el reducido;
+  - con original local, el original;
+  - si no, **streaming del original desde el PC** (`media3-datasource-okhttp` con el cliente de huella fijada y el token).
+  - Además se lanzan solos los reducidos que falten al abrir la app.
+- Reproductor con margen para las barras: ya no se solapa con las opciones.
+- **Icono** plano (Android adaptativo y monocromo, `icon.svg` del panel, bandeja y `.ico`).
+- Panel del PC:
+  - miniaturas de vídeo capturadas con `<video>` + `<canvas>` (2 a la vez) y guardadas con `POST /admin/api/library/{id}/thumbnail` en `thumbs/<sha>_v.jpg`;
+  - si el navegador no puede reproducir un vídeo, se ofrece abrirlo con Windows.
+  - Verificado en el navegador: miniaturas visibles y vídeo reproduciéndose.
+- ⚠️ **Archivo que falta**: `DCIM/Camera/PXL_20261220_111429830.mp4` (67 MB, archivado a las 11:15:56).
+  - Su manifiesto está, pero el archivo no: ni en el disco ni en la Papelera de reciclaje. Es el único de los 25 019.
+  - Ningún código del servidor borra archivos fuera de «Eliminar» de la biblioteca, que también se lleva el manifiesto. Causa sin determinar.
+  - Arreglo preventivo: `initUpload` ya no responde ALREADY_STORED si el archivo no existe; olvida el registro y lo recibe de nuevo.
+  - Pendiente: comprobar si el original sigue en el móvil o en su papelera, y volver a enviarlo.
+
 ## 2026-12-20 — Copia ligera en vídeo y opciones de vídeo en el visor (0.8.0)
 ### Petición
 Copia ligera de los vídeos como vídeo de calidad reducida, recuperable en su versión original. Que los vídeos se puedan reproducir en la app y tengan las mismas opciones (adaptadas) que las fotos.

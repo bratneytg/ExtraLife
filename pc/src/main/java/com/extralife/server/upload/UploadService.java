@@ -122,7 +122,13 @@ public class UploadService {
         int chunk = settings.getInt(SettingsService.CHUNK_SIZE);
         var stored = assets.findByDeviceAndSha(device.id(), req.sha256());
         if (stored.isPresent()) {
-            return new UploadState("ALREADY_STORED", null, req.size(), req.size(), chunk, stored.get().id());
+            // Solo está «ya guardado» si el archivo sigue de verdad en el disco. Si falta (borrado o movido a mano),
+            // se olvida el registro y se recibe de nuevo: así un original que aún está en el móvil se recupera.
+            if (Files.isRegularFile(storage.resolveStored(stored.get().storedRelPath()))) {
+                return new UploadState("ALREADY_STORED", null, req.size(), req.size(), chunk, stored.get().id());
+            }
+            activity.warn(device.id(), "MISSING", "Faltaba en el disco y se vuelve a recibir: " + stored.get().storedRelPath());
+            assets.delete(stored.get().id());
         }
         synchronized (lockFor(device.id() + req.sha256())) {
             var active = activeUpload(device.id(), req.sha256());

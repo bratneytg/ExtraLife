@@ -31,7 +31,39 @@ public class ThumbnailService {
         this.cacheDir = Path.of(props.dataDir(), "thumbs");
     }
 
+    /** Vídeos: Java no decodifica vídeo; el fotograma lo captura el panel (navegador) y se guarda aquí. */
+    private Path videoFrame(Asset a) {
+        return cacheDir.resolve(a.sha256() + "_v.jpg");
+    }
+
+    /** Guarda el fotograma de un vídeo que ha capturado el panel (JPEG validado y reducido a {@code SIZE}). */
+    public void storeVideoFrame(Asset a, byte[] jpeg) throws IOException {
+        if (!"video".equals(a.mediaType())) {
+            throw new IllegalArgumentException("Solo para vídeos");
+        }
+        BufferedImage src = ImageIO.read(new java.io.ByteArrayInputStream(jpeg));
+        if (src == null) {
+            throw new IOException("La imagen recibida no es válida");
+        }
+        double scale = Math.min(1.0, (double) SIZE / Math.max(src.getWidth(), src.getHeight()));
+        int w = Math.max(1, (int) Math.round(src.getWidth() * scale));
+        int h = Math.max(1, (int) Math.round(src.getHeight() * scale));
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(src, 0, 0, w, h, null);
+        g.dispose();
+        Files.createDirectories(cacheDir);
+        Path tmp = cacheDir.resolve(a.sha256() + "_v.tmp");
+        ImageIO.write(out, "jpg", tmp.toFile());
+        Files.move(tmp, videoFrame(a), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
     public Optional<Path> thumbnail(Asset a) throws IOException {
+        if ("video".equals(a.mediaType())) {
+            Path f = videoFrame(a);
+            return Files.exists(f) ? Optional.of(f) : Optional.empty();
+        }
         if (a.mimeType() == null || !a.mimeType().startsWith("image/")) {
             return Optional.empty();
         }

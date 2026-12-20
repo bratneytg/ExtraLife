@@ -249,6 +249,14 @@ class ApiClient(private val pairingProvider: () -> Pairing?, private val modePro
 
     val octetType get() = octet
 
+    /** Para reproducir un original del PC sin descargarlo: cliente con huella fijada, URL y token. */
+    data class Stream(val client: OkHttpClient, val url: String, val token: String)
+
+    suspend fun stream(assetId: Long): Stream = withContext(Dispatchers.IO) {
+        val (p, e) = resolve()
+        Stream(clientFor(p.fingerprint, e.pinned), "${e.url}/api/v1/assets/$assetId/content", p.token)
+    }
+
     companion object {
         fun sha256Hex(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

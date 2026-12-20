@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.2 (App Android) · 0.8.0 (PC) — 2026-12-20
+### App Android
+- Los vídeos que solo están en el PC se reproducen **directamente desde el PC** (streaming por la misma conexión cifrada) si aún no tienen vídeo reducido; con vídeo reducido se reproduce ese, sin conexión
+- Los vídeos reducidos que faltan se crean solos al abrir la app
+- El reproductor ya no se solapa con la barra superior ni con la de opciones
+- **Icono nuevo**, más sencillo y plano: baúl de cuatro bloques de color con el cierre en el centro, sobre fondo blanco
+### PC
+- **Miniaturas de vídeo** en la biblioteca: el panel captura un fotograma con el navegador la primera vez y lo guarda en el PC
+- Si un vídeo no se puede reproducir en el panel, se ofrece abrirlo con la aplicación de Windows
+- Un archivo que faltaba en el disco ya no se da por «ya guardado»: si el móvil lo vuelve a enviar, se recibe de nuevo
+- Mismo icono nuevo en el panel, la bandeja y el `.exe`
+
 ## 0.8.1 — 2026-12-20 (App Android)
 - La subida ya no espera a crear el vídeo reducido (se atascaba minutos con algunos vídeos de WhatsApp): se crea aparte (`PreviewWorker`), con límite de tiempo por vídeo; los vídeos ya pequeños se copian sin recodificar. Los originales nunca se tocan
 

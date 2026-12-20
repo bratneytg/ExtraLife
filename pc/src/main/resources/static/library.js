@@ -130,13 +130,46 @@ function observeSentinel() {
   sentinelObs.observe(more);
 }
 
-const videoObs = new IntersectionObserver((es) => {
-  for (const e of es) {
-    if (!e.isIntersecting) continue;
-    const v = e.target; videoObs.unobserve(v);
-    v.preload = 'metadata'; v.src = v.dataset.src + '#t=0.5';
+// Miniaturas de vídeo: el PC no puede decodificar vídeo, así que la primera vez el panel captura un fotograma
+// con el propio navegador y lo guarda en el PC; después se sirve como cualquier miniatura.
+const frameQueue = [];
+let frameBusy = 0;
+function captureFrame(fig, a) {
+  frameQueue.push([fig, a]);
+  pumpFrames();
+}
+function pumpFrames() {
+  while (frameBusy < 2 && frameQueue.length) {
+    const [fig, a] = frameQueue.shift();
+    frameBusy++;
+    const v = document.createElement('video');
+    v.muted = true; v.preload = 'metadata'; v.crossOrigin = 'anonymous';
+    let finished = false;
+    const done = (ok) => {
+      if (finished) return; finished = true;
+      frameBusy--; v.removeAttribute('src'); v.load();
+      if (!ok) fig.classList.add('noimg');
+      pumpFrames();
+    };
+    v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 3); };
+    v.onseeked = () => {
+      try {
+        const k = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(v.videoWidth * k)); c.height = Math.max(1, Math.round(v.videoHeight * k));
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        const img = fig.querySelector('img');
+        img.src = c.toDataURL('image/jpeg', .82);
+        fig.classList.remove('noimg');
+        c.toBlob(b => { if (b) fetch(`/admin/api/library/${a.id}/thumbnail`, { method: 'POST', headers: { 'X-ExtraLife-Admin': '1', 'Content-Type': 'image/jpeg' }, body: b }).catch(() => {}); }, 'image/jpeg', .82);
+        done(true);
+      } catch (e) { done(false); }
+    };
+    v.onerror = () => done(false);
+    setTimeout(() => done(false), 15000);
+    v.src = `/admin/api/assets/${a.id}/content`;
   }
-}, { rootMargin: '300px' });
+}
 
 function appendTiles(items, start) {
   const grid = document.getElementById('libGrid');
@@ -154,17 +187,19 @@ function appendTiles(items, start) {
     const fig = document.createElement('figure');
     fig.className = 'lib-tile'; fig.dataset.idx = idx; fig.dataset.id = a.id;
     fig.title = `${a.originalName}\n${fmtDate(a.dateTaken)} · ${bytes(a.size)}`;
-    const media = a.mediaType === 'video'
-      ? `<video muted playsinline data-src="/admin/api/assets/${a.id}/content"></video><span class="lib-badge">▶ ${esc(ext(a.originalName))}</span>`
-      : `<img loading="lazy" decoding="async" alt="" src="/admin/api/library/${a.id}/thumbnail">`;
+    const media = `<img loading="lazy" decoding="async" alt="" src="/admin/api/library/${a.id}/thumbnail">` +
+      (a.mediaType === 'video' ? `<span class="lib-badge">▶ ${esc(ext(a.originalName))}</span>` : '');
     fig.innerHTML = `${media}<span class="lib-ph">${esc(ext(a.originalName) || '?')}</span>
       <button class="lib-check" aria-label="${t('Seleccionar')}">✓</button>
       ${a.favorite ? '<span class="lib-star">★</span>' : ''}
       <figcaption>${esc(a.originalName)}</figcaption>`;
     const img = fig.querySelector('img');
-    if (img) img.onerror = () => fig.classList.add('noimg');
-    const vid = fig.querySelector('video');
-    if (vid) { vid.onerror = () => fig.classList.add('noimg'); videoObs.observe(vid); }
+    let tried = false;
+    // Sin miniatura guardada: en vídeos se captura un fotograma (una vez); en lo demás, marcador con la extensión
+    img.onerror = () => {
+      if (a.mediaType === 'video' && !tried) { tried = true; captureFrame(fig, a); }
+      else fig.classList.add('noimg');
+    };
     fig.querySelector('.lib-check').onclick = (e) => { e.stopPropagation(); toggleSel(idx, e.shiftKey); };
     fig.onclick = (e) => {
       if (e.ctrlKey || e.metaKey || lib.sel.size) toggleSel(idx, e.shiftKey);
@@ -382,6 +417,8 @@ function renderViewer() {
   media.innerHTML = a.mediaType === 'video'
     ? `<video controls autoplay src="/admin/api/assets/${a.id}/content"></video>`
     : `<img alt="" src="/admin/api/assets/${a.id}/content">`;
+  const vid = media.querySelector('video');
+  if (vid) vid.onerror = () => { media.innerHTML = `<div class="lv-noprev">${t('El navegador no puede reproducir este vídeo')} (${esc(ext(a.originalName))}).<br><button class="primary" id="lvOpenWin">${t('Abrir con la aplicación de Windows')}</button></div>`; document.getElementById('lvOpenWin').onclick = () => guard(() => adminPost(`/library/${a.id}/open`)); };
   const img = media.querySelector('img');
   if (img) img.onerror = () => { media.innerHTML = `<div class="lv-noprev">${t('El navegador no puede mostrar este formato')} (${esc(ext(a.originalName))}).<br><button class="primary" id="lvOpenWin">${t('Abrir con la aplicación de Windows')}</button></div>`; document.getElementById('lvOpenWin').onclick = () => guard(() => adminPost(`/library/${a.id}/open`)); };
   v.el.querySelector('.prev').disabled = v.idx === 0;

@@ -82,6 +82,17 @@ public class LibraryController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    /** Fotograma de un vídeo capturado por el panel (la primera vez que se muestra), para usarlo como miniatura. */
+    @PostMapping(value = "/{id}/thumbnail", consumes = MediaType.IMAGE_JPEG_VALUE)
+    public ResponseEntity<Void> videoFrame(@PathVariable long id, @org.springframework.web.bind.annotation.RequestBody byte[] jpeg)
+            throws IOException {
+        if (jpeg.length > 2 * 1024 * 1024) {
+            return ResponseEntity.badRequest().build();
+        }
+        thumbnails.storeVideoFrame(library.get(id), jpeg);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{id}/open")
     public Map<String, Object> open(@PathVariable long id) throws IOException {
         library.open(id);

@@ -114,14 +114,21 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
     }
     var playing by remember { mutableStateOf<Long?>(null) }
     var playingUri by remember { mutableStateOf<Uri?>(null) }
+    var playingStream by remember { mutableStateOf<com.extralife.app.net.ApiClient.Stream?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun play(it: MediaItem) {
         val local = originals[it.id] ?: it.uri?.let(Uri::parse)
         val reduced = reducedFile(it)
         when {
             // Vídeo reducido elegido, o sin original en el móvil: se ve sin descargar nada
-            reduced != null && (showsReduced(it) || local == null) -> { playingUri = Uri.fromFile(reduced); playing = it.id }
-            local != null -> { playingUri = local; playing = it.id }
-            it.remoteAssetId != null && it.sha256 != null -> fetchOriginal(it) { u -> originals[it.id] = u; playingUri = u; playing = it.id }
+            reduced != null && (showsReduced(it) || local == null) -> { playingStream = null; playingUri = Uri.fromFile(reduced); playing = it.id }
+            local != null -> { playingStream = null; playingUri = local; playing = it.id }
+            // Solo en el PC y sin vídeo reducido todavía: se reproduce directamente desde el PC, sin guardarlo
+            it.remoteAssetId != null -> scope.launch {
+                runCatching { vm.stream(it) }
+                    .onSuccess { st -> playingStream = st; playingUri = Uri.parse(st.url); playing = it.id }
+                    .onFailure { e -> vm.toast(e.message) }
+            }
         }
     }
     val ctx = LocalContext.current
@@ -134,7 +141,7 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
             val item = items.getOrNull(page) ?: return@HorizontalPager
             if (item.mediaType == "video" && playing == item.id && page == pager.currentPage) {
                 // Reproductor integrado: el vídeo se ve sin salir de la app
-                playingUri?.let { VideoPlayer(it, onControls = { v -> chrome = v }) }
+                playingUri?.let { VideoPlayer(it, playingStream, onControls = { v -> chrome = v }) }
             } else {
                 ZoomableMedia(item, modelFor(item), onTap = { chrome = !chrome },
                     onDrag = { dismiss = it }, onDismiss = onBack, onPlay = { play(item) })
@@ -427,10 +434,17 @@ private fun VersionToggle(reduced: Boolean, onSelect: (Boolean) -> Unit) {
 /** Reproductor de vídeo integrado (Media3/ExoPlayer, código abierto) con controles estándar. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun VideoPlayer(uri: Uri, onControls: (Boolean) -> Unit) {
+private fun VideoPlayer(uri: Uri, stream: com.extralife.app.net.ApiClient.Stream?, onControls: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     val player = remember(uri) {
-        androidx.media3.exoplayer.ExoPlayer.Builder(ctx).build().apply {
+        androidx.media3.exoplayer.ExoPlayer.Builder(ctx).apply {
+            if (stream != null) {
+                // Original en el PC: HTTPS con huella fijada y el token del dispositivo
+                val http = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(stream.client)
+                    .setDefaultRequestProperties(mapOf("Authorization" to "Bearer ${stream.token}"))
+                setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(ctx).setDataSourceFactory(http))
+            }
+        }.build().apply {
             setMediaItem(androidx.media3.common.MediaItem.fromUri(uri))
             prepare()
             playWhenReady = true
@@ -446,7 +460,8 @@ private fun VideoPlayer(uri: Uri, onControls: (Boolean) -> Unit) {
                 setControllerVisibilityListener(androidx.media3.ui.PlayerView.ControllerVisibilityListener { v -> onControls(v == android.view.View.VISIBLE) })
             }
         },
-        modifier = Modifier.fillMaxSize(),
+        // Deja sitio a la barra superior y a la de opciones: los controles del reproductor no se solapan con ellas
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(top = 56.dp).navigationBarsPadding().padding(bottom = 92.dp),
     )
 }
 

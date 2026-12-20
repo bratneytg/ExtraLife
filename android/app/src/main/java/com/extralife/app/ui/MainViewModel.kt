@@ -86,6 +86,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Reanudar transferencias que quedaron en cola (app actualizada, reinicio, trabajo cancelado por el sistema…)
         viewModelScope.launch(safe) {
+            // Vídeos verificados sin vídeo reducido (p. ej. liberados antes de la 0.8.0): se crean en segundo plano
+            if (_pairing.value != null && dao.videosWithoutPreview().isNotEmpty())
+                com.extralife.app.sync.WorkScheduler.makePreviews(getApplication(), g.settings.current())
             if (_pairing.value != null && dao.pendingTransfers() > 0) Transfers.start(getApplication(), userInitiated = true)
         }
     }
@@ -355,6 +358,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelTransfers() = Transfers.cancel(getApplication())
+
+    suspend fun stream(item: MediaItem) = g.api.stream(item.remoteAssetId!!)
 
     /** Cuántos vídeos fuera del móvil no tienen todavía vídeo reducido. */
     suspend fun videosWithoutPreview() = dao.videosWithoutPreview().size
