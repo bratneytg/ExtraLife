@@ -1,5 +1,28 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Migración lenta y memoria del PC (0.7.6–0.7.7)
+### Petición
+La migración va mucho más lenta que antes y la memoria del PC está disparada. Prioridad: que vaya lo más rápido posible.
+
+### Diagnóstico
+- **Memoria del PC**: no era ExtraLife (350 MB), sino los procesos de compilación que dejaron mis builds: el demonio de Gradle (3,7 GB) y el de Kotlin (2,3 GB). Quedaban 0,4 GB libres. Se pararon y ahora hay 6,2 GB libres; las compilaciones siguientes se hacen con `--no-daemon`.
+- **Lentitud**: unos 2 s fijos por archivo, fuera cual fuera su tamaño (0,3 archivos/s, 27 MB/min). En el móvil, ExtraLife usaba un 177 % de CPU, casi todo en los 4 hilos de Room (`arch_disk_io`): 11,5 min de CPU en 12,5 min.
+  - Causa: cada cambio de estado de un archivo reejecutaba consultas en vivo de las 25 000 filas (galería y copias de la galería del sistema).
+  - Desde la 0.7.3, el `@Transaction` de esas consultas (BEGIN IMMEDIATE) además **bloqueaba las escrituras** de la subida.
+
+### Hecho
+- 0.7.6:
+  - sin `@Transaction` en los Flow;
+  - `observeMirrorKeys` filtra a los estados con copia (`FREED`, `REMOTE_ONLY`, `RESTORING` o con `galleryCopyId`);
+  - la galería, las carpetas y los contadores usan `InvalidationTracker.createFlow` + `conflate` + pausa (1,5, 3 y 2 s), con lectura puntual en transacción (`list`, `folderCounts`, `stateCounts`) y `WhileSubscribed(5 s)`, así que no se releen con la app en segundo plano.
+  - Resultado: 1,9 archivos/s, 261 MB/min.
+- 0.7.7:
+  - `ArchiveEngine.runQueue` con un productor (respeta la prioridad) y **3 subidores en paralelo** por canal;
+  - contadores atómicos; el progreso suma lo enviado de los archivos en curso;
+  - el primer motivo de parada (espacio, pausa, red) detiene a todos.
+  - Resultado: **4,05 archivos/s, 416 MB/min**, con 3 subidas activas y sin errores.
+  - Ahora el límite es la CPU del móvil (hash y copia ligera); el servidor del PC usa un 7 % de un núcleo.
+
 ## 2026-12-20 — Subir una foto concreta durante la migración (0.7.5)
 ### Petición
 Con una subida grande en curso, subir una foto concreta: que pase la primera de la cola si la migración está en marcha, o que se suba sola si está en pausa. Sirve para probar las miniaturas en Google Fotos.

@@ -80,11 +80,21 @@ data class StateSummary(val state: ItemState, val count: Int, val bytes: Long)
 
 @Dao
 interface MediaDao {
+    @Query("SELECT * FROM media_item WHERE (:folder IS NULL OR relativePath = :folder) ORDER BY dateTaken DESC")
+    fun observe(folder: String?): Flow<List<MediaItem>>
+
+    /** Lista de la galería (lectura puntual; la UI la pide con un ritmo máximo, ver MainViewModel). */
     // Lectura consistente: con miles de filas el cursor ocupa varias «ventanas» y, si la migración escribe
     // entre una y otra, Android falla con «Couldn't read row … from CursorWindow».
     @Transaction
     @Query("SELECT * FROM media_item WHERE (:folder IS NULL OR relativePath = :folder) ORDER BY dateTaken DESC")
-    fun observe(folder: String?): Flow<List<MediaItem>>
+    suspend fun list(folder: String?): List<MediaItem>
+
+    @Query("SELECT relativePath, COUNT(*) AS count, SUM(size) AS bytes FROM media_item GROUP BY relativePath ORDER BY relativePath")
+    suspend fun folderCounts(): List<FolderCount>
+
+    @Query("SELECT state, COUNT(*) AS count, SUM(size) AS bytes FROM media_item GROUP BY state")
+    suspend fun stateCounts(): List<StateSummary>
 
     @Query("SELECT * FROM media_item WHERE id = :id")
     fun observeOne(id: Long): Flow<MediaItem?>
@@ -162,10 +172,9 @@ interface MediaDao {
     @Query("UPDATE media_item SET state = 'RESTORING', lastError = NULL WHERE id IN (:ids) AND state IN ('FREED','REMOTE_ONLY')")
     suspend fun queueRestore(ids: List<Long>)
 
-    // Lectura consistente: con miles de filas el cursor ocupa varias «ventanas» y, si la migración escribe
-    // entre una y otra, Android falla con «Couldn't read row … from CursorWindow».
-    @Transaction
-    @Query("SELECT id, state, uri, thumbPath FROM media_item")
+    // Solo lo que puede necesitar copia en la galería del sistema (cientos de filas, no toda la galería),
+    // para que no cueste nada re-ejecutarla con cada archivo que se sube.
+    @Query("SELECT id, state, uri, thumbPath FROM media_item WHERE state IN ('FREED','REMOTE_ONLY','RESTORING') OR galleryCopyId IS NOT NULL")
     fun observeMirrorKeys(): Flow<List<MirrorKey>>
 
     /** Olvida las copias publicadas (no las que borró el usuario, marcadas con -1) para regenerarlas. */

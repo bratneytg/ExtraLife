@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -90,9 +92,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Al abrir, la galería empieza en la carpeta de la cámara (como Fotos). */
     val folderFilter = MutableStateFlow<String?>(CAMERA)
-    val items = folderFilter.flatMapLatest { dao.observe(it) }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-    val folders = dao.folders().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-    val summary = dao.summary().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    /**
+     * Relectura con ritmo máximo: durante una migración cambia un elemento cada pocos milisegundos y releer toda la
+     * galería con cada cambio saturaba la CPU del móvil y frenaba la subida. Solo mientras la pantalla lo usa.
+     */
+    private fun <T> throttled(minMs: Long, query: suspend () -> T) =
+        g.db.invalidationTracker.createFlow("media_item")
+            .conflate()
+            .transform { emit(query()); kotlinx.coroutines.delay(minMs) }
+
+    private val whileVisible = SharingStarted.WhileSubscribed(5_000)
+    val items = folderFilter.flatMapLatest { f -> throttled(1_500) { dao.list(f) } }.stateIn(viewModelScope, whileVisible, emptyList())
+    val folders = throttled(3_000) { dao.folderCounts() }.stateIn(viewModelScope, whileVisible, emptyList())
+    val summary = throttled(2_000) { dao.stateCounts() }.stateIn(viewModelScope, whileVisible, emptyList())
     val activity = g.db.activity().observe().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     fun item(id: Long) = dao.observeOne(id)

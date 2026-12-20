@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.7 — 2026-12-20 (App Android)
+- **Migración 13× más rápida** (0,3 → 4 archivos/s; 27 → 416 MB/min por cable):
+  - las consultas en vivo ya no bloquean las escrituras de la subida;
+  - la galería, los contadores y las carpetas se releen como mucho cada 1,5–3 s, y solo con la app en pantalla;
+  - la consulta de copias para la galería del sistema lee solo los elementos que pueden necesitarla;
+  - 3 subidas a la vez.
+- El límite de ancho de banda se aplica por subida (con 3 a la vez, el total puede ser hasta el triple)
+
 ## 0.7.5 — 2026-12-20 (App Android)
 - «Copia en el PC» de una foto durante una migración grande: si la migración está en marcha, esa foto **pasa la primera** de la cola; si está **en pausa**, se sube sola, sin reanudar el resto
 

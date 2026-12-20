@@ -16,6 +16,8 @@ import com.extralife.app.net.PreflightResponse
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
@@ -50,6 +52,8 @@ class ArchiveEngine(
         /** Elementos que el usuario pidió subir ya («Copia en el PC»): pasan delante del resto de la cola. */
         private val priority = java.util.concurrent.ConcurrentLinkedDeque<Long>()
         fun prioritize(id: Long) { priority.remove(id); priority.addFirst(id) }
+        /** Subidas simultáneas en una migración (por cable o red). */
+        const val PARALLEL_UPLOADS = 3
     }
 
     /**
@@ -72,59 +76,86 @@ class ArchiveEngine(
             log("SPACE", pre.reason ?: "Espacio insuficiente en el PC")
             return Outcome(0, 0, 0, pre.reason ?: "Espacio insuficiente en el PC")
         }
-        var verified = 0
-        var failed = 0
-        var verifiedBytes = 0L
-        var sentBefore = 0L
-        val byId = queue.associateBy { it.id }
-        // Orden dinámico: los prioritarios que lleguen mientras se sube se intercalan antes del siguiente.
-        val iterator = queue.iterator()
-        var i = -1
-        while (true) {
-            val prio = if (onlyIds == null) priority.pollFirst() else null
-            val original = when {
-                prio != null -> byId[prio] ?: dao.get(prio) ?: continue
-                iterator.hasNext() -> iterator.next()
-                else -> break
-            }
-            i++
-            currentCoroutineContext().ensureActive()
-            shouldContinue()?.let { reason ->
-                if (prio != null) priority.addFirst(prio)
-                return Outcome(verified, failed, verifiedBytes, reason)
-            }
-            val fresh = dao.get(original.id) ?: continue
-            if (fresh.state != ItemState.QUEUED && fresh.state != ItemState.UPLOADING) continue
-            try {
-                dao.setState(fresh.id, ItemState.UPLOADING)
-                uploadOne(fresh) { sent ->
-                    onProgress(Progress(i, queue.size, fresh.displayName, sentBefore + sent, totalBytes))
-                }
-                verified++
-                verifiedBytes += fresh.size
-            } catch (e: ApiException) {
-                if (e.code == 507 || e.error.error == "INSUFFICIENT_SPACE" || e.error.error == "PAUSED") {
-                    dao.setState(fresh.id, ItemState.QUEUED, e.error.message)
-                    log("STOP", e.error.message)
-                    return Outcome(verified, failed, verifiedBytes, e.error.message)
-                }
-                failed++
-                dao.setState(fresh.id, ItemState.FAILED, e.message)
-                log("ERROR", "${fresh.displayName}: ${e.error.message}")
-            } catch (e: java.io.IOException) {
-                // Red caída: se reanudará en el siguiente intento desde los bytes ya confirmados.
-                dao.setState(fresh.id, ItemState.QUEUED, e.message)
-                return Outcome(verified, failed, verifiedBytes, e.message ?: "Sin conexión con el PC")
-            } catch (e: Exception) {
-                failed++
-                dao.setState(fresh.id, ItemState.FAILED, e.message)
-                log("ERROR", "${fresh.displayName}: ${e.message}")
-            }
-            sentBefore += fresh.size
-            onProgress(Progress(i + 1, queue.size, null, sentBefore, totalBytes))
+        // Varias subidas a la vez: con fotos pequeñas el tiempo se va en idas y vueltas por archivo (hash,
+        // inicio, trozos, verificación, copia ligera), no en el ancho de banda.
+        val workers = if (onlyIds != null) 1 else PARALLEL_UPLOADS
+        val verified = java.util.concurrent.atomic.AtomicInteger()
+        val failed = java.util.concurrent.atomic.AtomicInteger()
+        val verifiedBytes = java.util.concurrent.atomic.AtomicLong()
+        val finishedBytes = java.util.concurrent.atomic.AtomicLong()
+        val done = java.util.concurrent.atomic.AtomicInteger()
+        val inFlight = java.util.concurrent.ConcurrentHashMap<Long, Long>() // id → bytes enviados del archivo en curso
+        val stop = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val progressLock = kotlinx.coroutines.sync.Mutex()
+        suspend fun report(name: String?) = progressLock.withLock {
+            onProgress(Progress(done.get(), queue.size, name, finishedBytes.get() + inFlight.values.sum(), totalBytes))
         }
-        if (verified > 0) log("ARCHIVED", "$verified archivos verificados en el PC")
-        return Outcome(verified, failed, verifiedBytes, null)
+        val byId = queue.associateBy { it.id }
+        val iterator = queue.iterator()
+        val feed = kotlinx.coroutines.channels.Channel<MediaItem>()
+        kotlinx.coroutines.coroutineScope {
+            // Productor: decide el orden. Los prioritarios («Copia en el PC») pasan delante en cuanto llegan.
+            launch {
+                try {
+                    while (stop.get() == null) {
+                        val prio = if (onlyIds == null) priority.pollFirst() else null
+                        val original = when {
+                            prio != null -> byId[prio] ?: dao.get(prio) ?: continue
+                            iterator.hasNext() -> iterator.next()
+                            else -> break
+                        }
+                        shouldContinue()?.let { reason ->
+                            if (prio != null) priority.addFirst(prio)
+                            stop.compareAndSet(null, reason)
+                        } ?: feed.send(original)
+                    }
+                } finally {
+                    feed.close()
+                }
+            }
+            repeat(workers) {
+                launch {
+                    for (original in feed) {
+                        if (stop.get() != null) continue
+                        currentCoroutineContext().ensureActive()
+                        val fresh = dao.get(original.id) ?: continue
+                        if (fresh.state != ItemState.QUEUED && fresh.state != ItemState.UPLOADING) continue
+                        try {
+                            dao.setState(fresh.id, ItemState.UPLOADING)
+                            uploadOne(fresh) { sent -> inFlight[fresh.id] = sent; report(fresh.displayName) }
+                            verified.incrementAndGet()
+                            verifiedBytes.addAndGet(fresh.size)
+                        } catch (e: ApiException) {
+                            if (e.code == 507 || e.error.error == "INSUFFICIENT_SPACE" || e.error.error == "PAUSED") {
+                                dao.setState(fresh.id, ItemState.QUEUED, e.error.message)
+                                if (stop.compareAndSet(null, e.error.message)) log("STOP", e.error.message)
+                            } else {
+                                failed.incrementAndGet()
+                                dao.setState(fresh.id, ItemState.FAILED, e.message)
+                                log("ERROR", "${fresh.displayName}: ${e.error.message}")
+                            }
+                        } catch (e: java.io.IOException) {
+                            // Red o cable caído: se reanudará desde los bytes ya confirmados.
+                            dao.setState(fresh.id, ItemState.QUEUED, e.message)
+                            stop.compareAndSet(null, e.message ?: "Sin conexión con el PC")
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            failed.incrementAndGet()
+                            dao.setState(fresh.id, ItemState.FAILED, e.message)
+                            log("ERROR", "${fresh.displayName}: ${e.message}")
+                        } finally {
+                            inFlight.remove(fresh.id)
+                        }
+                        finishedBytes.addAndGet(fresh.size)
+                        done.incrementAndGet()
+                        report(null)
+                    }
+                }
+            }
+        }
+        if (verified.get() > 0) log("ARCHIVED", "${verified.get()} archivos verificados en el PC")
+        return Outcome(verified.get(), failed.get(), verifiedBytes.get(), stop.get())
     }
 
     private suspend fun uploadOne(start: MediaItem, onSent: suspend (Long) -> Unit) {
