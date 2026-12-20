@@ -38,6 +38,12 @@ class GalleryMirror(
         /** galleryCopyId especial: el usuario borró la copia en otra galería y no hay que volver a crearla. */
         const val REMOVED_BY_USER = -1L
         private val MIRRORED_STATES = setOf(ItemState.FREED, ItemState.REMOTE_ONLY, ItemState.RESTORING)
+        /**
+         * Versión del formato de las copias. 2: JPEG recodificado con EXIF estándar (orientación 1, sin las etiquetas
+         * LONG que añade Android al comprimir: con ellas Google Fotos mostraba la miniatura de la cuadrícula en negro).
+         * Al subirla, las copias anteriores se regeneran una vez.
+         */
+        private const val FORMAT = 2
 
         fun isMirrorPath(relativePath: String?): Boolean =
             relativePath != null && relativePath.trimStart('/').startsWith(ROOT, ignoreCase = true)
@@ -60,6 +66,14 @@ class GalleryMirror(
     suspend fun sync(): Result = mutex.withLock {
         withContext(Dispatchers.IO) {
             val enabled = settings.current().showInSystemGallery
+            val prefs = context.getSharedPreferences("gallery_mirror", Context.MODE_PRIVATE)
+            if (prefs.getInt("format", 1) < FORMAT) {
+                var redone = 0
+                for (e in queryExisting()) if (e.ours && delete(e.id)) redone++
+                dao.clearGalleryCopies()
+                prefs.edit().putInt("format", FORMAT).apply()
+                Log.i(TAG, "Copias de la galería en formato antiguo: $redone quitadas para regenerarlas")
+            }
             val items = dao.all()
             val existing = queryExisting().associateBy { it.id }
             var added = 0
@@ -151,7 +165,13 @@ class GalleryMirror(
         val src = File(item.thumbPath!!)
         val tmp = File(context.cacheDir, "mirror_${item.id}.jpg")
         try {
-            src.copyTo(tmp, overwrite = true)
+            // Se recodifica (en vez de copiar el archivo tal cual) para partir de un JPEG limpio
+            val bmp = android.graphics.BitmapFactory.decodeFile(src.path) ?: error("Copia ligera ilegible")
+            try {
+                java.io.FileOutputStream(tmp).use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+            } finally {
+                bmp.recycle()
+            }
             runCatching { writeDate(tmp, item.dateTaken) }
                 .onFailure { Log.w(TAG, "Sin fecha EXIF en la copia de ${item.displayName}", it) }
             val values = ContentValues().apply {
@@ -178,18 +198,25 @@ class GalleryMirror(
     }
 
     private fun writeDate(file: File, dateTakenMs: Long) {
-        if (dateTakenMs <= 0) return
+        val exif = ExifInterface(file)
+        // EXIF estándar: orientación 1 (SHORT) y sin ImageWidth/ImageLength/LightSource en LONG,
+        // que Android añade al comprimir y que algunos lectores (Google Fotos) no aceptan.
+        exif.setAttribute(ExifInterface.TAG_IMAGE_WIDTH, null)
+        exif.setAttribute(ExifInterface.TAG_IMAGE_LENGTH, null)
+        exif.setAttribute(ExifInterface.TAG_LIGHT_SOURCE, null)
+        exif.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
+        exif.setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, "ExtraLife light copy")
+        if (dateTakenMs <= 0) { exif.saveAttributes(); return }
         val tz = TimeZone.getDefault()
         val date = Date(dateTakenMs)
         val text = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).apply { timeZone = tz }.format(date)
         val offset = SimpleDateFormat("XXX", Locale.US).apply { timeZone = tz }.format(date)
-        ExifInterface(file).apply {
+        exif.apply {
             setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, text)
             setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED, text)
             setAttribute(ExifInterface.TAG_DATETIME, text)
             setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, offset)
             setAttribute(ExifInterface.TAG_OFFSET_TIME, offset)
-            setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, "ExtraLife light copy")
             saveAttributes()
         }
     }

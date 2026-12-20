@@ -168,6 +168,10 @@ interface MediaDao {
     @Query("SELECT id, state, uri, thumbPath FROM media_item")
     fun observeMirrorKeys(): Flow<List<MirrorKey>>
 
+    /** Olvida las copias publicadas (no las que borró el usuario, marcadas con -1) para regenerarlas. */
+    @Query("UPDATE media_item SET galleryCopyId = NULL WHERE galleryCopyId > 0")
+    suspend fun clearGalleryCopies()
+
     @Query("UPDATE media_item SET galleryCopyId = :copyId WHERE id = :id")
     suspend fun setGalleryCopy(id: Long, copyId: Long?)
 

@@ -1,5 +1,22 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Copias ligeras en negro en Google Fotos (0.7.4)
+### Petición
+En Google Fotos las copias ligeras salen como un elemento negro, sin miniatura.
+
+### Diagnóstico
+- Las 959 copias de `Pictures/ExtraLife/` son JPEG válidos. Analizadas en el PC: ninguna ilegible; solo 3 son oscuras de verdad.
+- MediaStore las tiene bien: `is_pending=0`, ancho y alto, tamaño y fecha.
+- Abierta una en el visor de Google Fotos (`ACTION_VIEW`), se ve bien. El fallo está solo en la **miniatura de la cuadrícula**, que se genera a partir de los metadatos.
+- El EXIF de las copias trae lo que añade Android al comprimir: `Orientation = 0` (valor no válido) y `ImageWidth`, `ImageLength` y `LightSource` como LONG. Es la causa más probable.
+
+### Hecho
+- `GalleryMirror.insert` recodifica la copia ligera (JPEG 90) y deja un EXIF estándar: orientación 1, sin esas etiquetas, con las fechas de captura y su zona horaria.
+- Formato de copia versionado (`FORMAT = 2`): al arrancar, las copias propias del formato anterior se borran y se regeneran una sola vez (`clearGalleryCopies`). Las que borró el usuario siguen sin recrearse.
+
+### Pendiente
+Comprobar la cuadrícula de Google Fotos después de abrir ExtraLife. No se pudo mirar porque el usuario estaba usando el móvil. Si siguiera en negro, revisar si Google Fotos tiene problemas con los archivos que crea otra app.
+
 ## 2026-12-20 — Prueba en el Pixel y error de cursor (0.7.3)
 - **Probada la pausa en el Pixel** durante la migración por cable (10 435 pendientes):
   - el botón ⏸ de la píldora detiene la subida: el PC se queda en 13 750 archivos;

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.4 — 2026-12-20 (App Android)
+- Copias ligeras en la galería del teléfono: se recodifican con EXIF estándar (orientación 1, sin las etiquetas LONG que añade Android) para que Google Fotos no muestre su miniatura en negro. Las copias ya publicadas se regeneran una vez al abrir la app
+
 ## 0.7.3 — 2026-12-20 (App Android)
 - Arreglado el aviso «Couldn't read row … from CursorWindow» durante migraciones grandes: las lecturas de listas largas del índice se hacen en una transacción
 
