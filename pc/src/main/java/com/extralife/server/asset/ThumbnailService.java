@@ -35,7 +35,9 @@ public class ThumbnailService {
         if (a.mimeType() == null || !a.mimeType().startsWith("image/")) {
             return Optional.empty();
         }
-        Path cached = cacheDir.resolve(a.sha256() + ".jpg");
+        int rot = a.orientation() == null ? 0 : ((a.orientation() % 360) + 360) % 360;
+        // El nombre incluye el giro: las miniaturas antiguas (sin girar) se regeneran solas.
+        Path cached = cacheDir.resolve(a.sha256() + "_o" + rot + ".jpg");
         if (Files.exists(cached)) {
             return Optional.of(cached);
         }
@@ -51,10 +53,43 @@ public class ThumbnailService {
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         g.drawImage(src, 0, 0, w, h, null);
         g.dispose();
+        out = rotate(out, rot);
         Files.createDirectories(cacheDir);
-        Path tmp = cacheDir.resolve(a.sha256() + ".tmp");
+        Path tmp = cacheDir.resolve(a.sha256() + "_o" + rot + ".tmp");
         ImageIO.write(out, "jpg", tmp.toFile());
         Files.move(tmp, cached, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         return Optional.of(cached);
+    }
+
+    /** Aplica la orientación EXIF (0, 90, 180 o 270 grados en sentido horario), que ImageIO ignora. */
+    static BufferedImage rotate(BufferedImage img, int degrees) {
+        if (degrees != 90 && degrees != 180 && degrees != 270) {
+            return img;
+        }
+        int w = img.getWidth();
+        int h = img.getHeight();
+        boolean swap = degrees != 180;
+        BufferedImage out = new BufferedImage(swap ? h : w, swap ? w : h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = out.createGraphics();
+        java.awt.geom.AffineTransform t = new java.awt.geom.AffineTransform();
+        switch (degrees) {
+            case 90 -> { t.translate(h, 0); t.rotate(Math.PI / 2); }
+            case 180 -> { t.translate(w, h); t.rotate(Math.PI); }
+            default -> { t.translate(0, w); t.rotate(-Math.PI / 2); }
+        }
+        g.drawImage(img, t, null);
+        g.dispose();
+        return out;
+    }
+
+    /** Borra las miniaturas en caché de un archivo (al eliminarlo del archivo). */
+    public void evict(String sha256) {
+        try (var stream = Files.newDirectoryStream(cacheDir, sha256 + "*")) {
+            for (Path p : stream) {
+                Files.deleteIfExists(p);
+            }
+        } catch (IOException ignored) {
+            // la caché puede no existir
+        }
     }
 }

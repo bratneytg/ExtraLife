@@ -1,5 +1,22 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Biblioteca de fotos en el panel del PC (0.7.0)
+### Petición
+Interactuar con las fotos desde la app de PC: ordenarlas por criterios, borrarlas, abrirlas, abrirlas en la carpeta, editarlas y otras opciones para administrarlo todo desde la app.
+
+### Decisiones
+| Decisión | Motivo |
+|---|---|
+| Editar siempre sobre una copia (`%USERPROFILE%\Pictures\ExtraLife ediciones`) | Cambiar el original rompería su SHA-256: la verificación lo daría por dañado y el móvil no podría restaurarlo |
+| Eliminar = Papelera de reciclaje (foto + manifiesto) | Se puede deshacer; tras restaurar desde la Papelera, «Reconstruir índice» lo devuelve |
+| Paginación por desplazamiento (offset) con orden configurable | El orden por id de la API móvil no sirve para ordenar por fecha, nombre o tamaño |
+| Miniaturas con orientación aplicada y nombre de caché `<sha>_o<giro>.jpg` | Las antiguas, sin girar, se regeneran solas |
+
+### Verificado / pendiente
+- Interfaz revisada en navegador con datos simulados (cuadrícula, selección, visor, editor, menú).
+- Compilación y pruebas: en GitHub Actions tras el push.
+- Aviso: eliminar en el PC algo ya liberado del móvil deja al móvil sin poder recuperar ese original (el diálogo lo advierte).
+
 ## 2026-12-20 — Espacio de las copias y copias ligeras en la galería del sistema (0.6.0)
 ### Petición
 1. Un indicador de cuánto espacio ocupan las copias de seguridad en la app de Windows.

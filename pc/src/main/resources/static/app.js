@@ -143,18 +143,7 @@ const views = {
     }));
   },
 
-  async '/archivo'() {
-    const [devs, folders] = await Promise.all([api('/devices'), api('/folders')]);
-    const names = Object.fromEntries(devs.map(d => [d.id, d.name]));
-    $view.innerHTML = `<h1>${t('Archivo')}</h1>
-      <div class="card"><table><thead><tr><th>Dispositivo</th><th>Carpeta</th><th>Archivos</th><th>Tamaño</th><th>Fechas</th></tr></thead>
-      <tbody>${folders.map(f => `<tr data-dev="${esc(f.deviceId)}" data-folder="${esc(f.folder)}" style="cursor:pointer">
-        <td>${esc(names[f.deviceId] || f.deviceId)}</td><td>${esc(f.folder)}</td><td>${f.count}</td><td>${bytes(f.bytes)}</td>
-        <td class="muted">${f.minTaken ? new Date(f.minTaken).toLocaleDateString() : ''} – ${f.maxTaken ? new Date(f.maxTaken).toLocaleDateString() : ''}</td></tr>`).join('')
-        || `<tr><td colspan="5" class="muted">Aún no hay nada archivado</td></tr>`}</tbody></table></div>
-      <div id="gallery"></div>`;
-    $view.querySelectorAll('tr[data-folder]').forEach(tr => tr.onclick = () => gallery(tr.dataset.dev, tr.dataset.folder));
-  },
+  // '/archivo' (biblioteca de fotos) está en library.js
 
   async '/integridad'() {
     const [st, set] = await Promise.all([api('/status'), api('/settings')]);
@@ -390,20 +379,6 @@ async function renderActivity(el, limit) {
   el.innerHTML = list.length ? `<table><tbody>${list.map(a => `<tr><td class="muted" style="white-space:nowrap">${date(a.ts)}</td>
       <td><span class="badge ${a.level === 'ERROR' ? 'danger' : a.level === 'WARN' ? 'warn' : ''}">${esc(a.type)}</span></td><td>${esc(a.message)}</td></tr>`).join('')}</tbody></table>`
     : `<span class="muted">Sin actividad todavía</span>`;
-}
-
-async function gallery(deviceId, folder, afterId, append) {
-  const box = document.getElementById('gallery');
-  const items = await api(`/assets?deviceId=${encodeURIComponent(deviceId)}&folder=${encodeURIComponent(folder)}&limit=120${afterId ? '&afterId=' + afterId : ''}`);
-  const html = items.map(a => `<figure data-id="${a.id}" title="${esc(a.originalName)} — ${bytes(a.size)}">
-      ${a.mediaType === 'video' ? `<div style="display:grid;place-items:center;height:100%">▶</div>` : `<img loading="lazy" src="/admin/api/assets/${a.id}/content" alt="">`}
-      <figcaption>${esc(a.originalName)}</figcaption></figure>`).join('');
-  if (!append) box.innerHTML = `<h2>${esc(folder)}</h2><div class="thumbs" id="thumbs"></div><div class="actions" style="margin-top:12px" id="more"></div>`;
-  document.getElementById('thumbs').insertAdjacentHTML('beforeend', html);
-  const more = document.getElementById('more');
-  more.innerHTML = items.length === 120 ? `<button>${t('Cargar más')}</button>` : '';
-  if (items.length === 120) more.firstChild.onclick = () => gallery(deviceId, folder, items[items.length - 1].id, true);
-  box.querySelectorAll('figure').forEach(f => f.onclick = () => guard(() => api('/open-folder', { method: 'POST', body: { assetId: f.dataset.id } })));
 }
 
 // ------------------------------------------------------------------ Enrutado

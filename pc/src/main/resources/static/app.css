@@ -161,3 +161,74 @@ details.group .gbody { padding: 4px 18px 18px; border-top: 1px solid var(--card-
 .card.wide { grid-column: 1 / -1; }
 .usage-rows { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 14px; margin-top: 12px; align-items: center; }
 .usage-rows .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- Biblioteca (Archivo) */
+.lib-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
+.lib-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.lib-toolbar input[type=search] { flex: 1 1 220px; width: auto; font: inherit; padding: 6px 10px; min-height: 32px; border-radius: 4px;
+  border: 1px solid var(--input-border); border-bottom: 2px solid var(--input-border); background: var(--input); color: var(--text); }
+.lib-toolbar select { width: auto; max-width: 260px; }
+.lib-toolbar input[type=range] { width: 110px; }
+.lib-toolbar button.on, .le-side button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.lib-sort { display: inline-flex; gap: 2px; }
+.lib-selbar { display: none; position: sticky; top: 0; z-index: 5; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 10px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+.lib-selbar.on { display: flex; }
+.lib-sel-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.lib-grid { display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(var(--tile, 170px), 1fr)); }
+.lib-group { grid-column: 1 / -1; font-weight: 600; margin: 14px 2px 4px; }
+.lib-tile { margin: 0; aspect-ratio: 1; position: relative; overflow: hidden; border-radius: 4px; background: var(--card-border); cursor: pointer;
+  outline: 3px solid transparent; outline-offset: -3px; transition: outline-color .1s; }
+.lib-tile img, .lib-tile video { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .12s; }
+.lib-tile.sel { outline-color: var(--accent); }
+.lib-tile.sel img, .lib-tile.sel video { transform: scale(.9); border-radius: 4px; }
+.lib-tile .lib-ph { display: none; position: absolute; inset: 0; place-items: center; font-weight: 600; color: var(--muted); }
+.lib-tile.noimg img, .lib-tile.noimg video { display: none; }
+.lib-tile.noimg .lib-ph { display: grid; }
+.lib-tile figcaption { position: absolute; left: 0; right: 0; bottom: 0; font-size: 11px; padding: 14px 6px 3px; color: #fff;
+  background: linear-gradient(transparent, rgba(0,0,0,.6)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .12s; }
+.lib-tile:hover figcaption { opacity: 1; }
+.lib-check { position: absolute; top: 6px; left: 6px; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%;
+  border: 2px solid #fff; background: rgba(0,0,0,.25); color: transparent; font-size: 13px; line-height: 1; opacity: 0; transition: opacity .12s; }
+.lib-tile:hover .lib-check, .lib-tile.sel .lib-check, .lib-selbar.on ~ .lib-grid .lib-check { opacity: 1; }
+.lib-tile.sel .lib-check { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.lib-badge { position: absolute; right: 6px; bottom: 6px; font-size: 11px; color: #fff; background: rgba(0,0,0,.55); padding: 1px 6px; border-radius: 8px; }
+.lib-star { position: absolute; top: 6px; right: 8px; color: #ffcc00; text-shadow: 0 1px 3px rgba(0,0,0,.6); font-size: 16px; }
+.lib-more { padding: 16px 0; text-align: center; }
+.lib-menu { position: fixed; z-index: 50; display: flex; flex-direction: column; min-width: 250px; padding: 4px; background: var(--card);
+  border: 1px solid var(--card-border); border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.2); }
+.lib-menu[hidden] { display: none; }
+.lib-menu button { border: none; background: none; text-align: left; border-radius: 4px; }
+.lib-menu button:hover { background: var(--hover); }
+
+.lib-viewer, .lib-editor { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-columns: 1fr 340px; background: rgba(12,12,12,.96); color: #fff; }
+.lib-viewer:focus { outline: none; }
+.lv-stage, .le-canvas { position: relative; display: grid; place-items: center; overflow: hidden; min-width: 0; }
+.lv-media { display: grid; place-items: center; width: 100%; height: 100%; padding: 24px 64px; }
+.lv-media img, .lv-media video { max-width: 100%; max-height: calc(100vh - 48px); object-fit: contain; }
+.lv-noprev { text-align: center; line-height: 2; color: #ddd; }
+.lv-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 44px; height: 64px; font-size: 30px;
+  border: none; border-radius: 6px; background: rgba(255,255,255,.08); color: #fff; }
+.lv-nav:hover { background: rgba(255,255,255,.18); }
+.lv-nav:disabled { opacity: .2; }
+.lv-nav.prev { left: 12px; } .lv-nav.next { right: 12px; }
+.lv-side, .le-side { background: var(--card); color: var(--text); border-left: 1px solid var(--card-border); padding: 16px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px; }
+.lv-top { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
+.lv-top b { word-break: break-word; }
+.lv-close, .le-close { min-width: 32px; padding: 0; }
+.lv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lv-actions button { text-align: left; }
+.lv-row { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--card-border); font-size: 13px; }
+.lv-row span:last-child { word-break: break-word; }
+.lv-path { font-size: 12px; word-break: break-all; }
+.lv-keys { font-size: 12px; }
+.le-canvas canvas { max-width: calc(100% - 40px); max-height: calc(100vh - 40px); box-shadow: 0 6px 30px rgba(0,0,0,.5); }
+.le-loading { position: absolute; color: #ccc; }
+.le-group { display: grid; gap: 6px; }
+.le-group > span, .le-slider { font-size: 13px; font-weight: 600; }
+.le-slider { display: grid; gap: 4px; }
+.le-slider span { font-weight: 400; color: var(--muted); }
+.le-slider input { width: 100%; }
+@media (max-width: 900px) { .lib-viewer, .lib-editor { grid-template-columns: 1fr; grid-template-rows: 1fr auto; } .lv-side, .le-side { max-height: 45vh; } }

@@ -139,6 +139,75 @@ public class AssetRepository {
         return v == null ? 0 : v;
     }
 
+    /** Filtros y orden de la biblioteca del panel. Todos los campos son opcionales. */
+    public record LibraryQuery(String deviceId, String folder, String type, String q, Long from, Long to,
+                               Boolean favorite, String sort, boolean desc, int offset, int limit) {
+    }
+
+    public record LibraryPage(long total, long totalBytes, List<Asset> items) {
+    }
+
+    private static final java.util.Map<String, String> SORTS = java.util.Map.of(
+            "taken", "COALESCE(date_taken, 0)",
+            "archived", "archived_at",
+            "name", "original_name COLLATE NOCASE",
+            "size", "size",
+            "folder", "original_relative_path COLLATE NOCASE",
+            "type", "mime_type");
+
+    public LibraryPage library(LibraryQuery f) {
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        if (f.deviceId() != null && !f.deviceId().isBlank()) {
+            where.append(" AND device_id = ?");
+            args.add(f.deviceId());
+        }
+        if (f.folder() != null && !f.folder().isBlank()) {
+            where.append(" AND original_relative_path = ?");
+            args.add(f.folder().endsWith("/") ? f.folder() : f.folder() + "/");
+        }
+        if ("image".equals(f.type()) || "video".equals(f.type())) {
+            where.append(" AND media_type = ?");
+            args.add(f.type());
+        }
+        if (f.q() != null && !f.q().isBlank()) {
+            where.append(" AND (original_name LIKE ? ESCAPE '\\' OR original_relative_path LIKE ? ESCAPE '\\')");
+            String like = "%" + f.q().trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            args.add(like);
+            args.add(like);
+        }
+        if (f.from() != null) {
+            where.append(" AND date_taken >= ?");
+            args.add(f.from());
+        }
+        if (f.to() != null) {
+            where.append(" AND date_taken <= ?");
+            args.add(f.to());
+        }
+        if (f.favorite() != null) {
+            where.append(" AND favorite = ?");
+            args.add(f.favorite() ? 1 : 0);
+        }
+        java.util.Map<String, Object> agg = jdbc.queryForMap(
+                "SELECT COUNT(*) c, COALESCE(SUM(size),0) b FROM asset" + where, args.toArray());
+        String order = SORTS.getOrDefault(f.sort() == null ? "taken" : f.sort(), SORTS.get("taken"));
+        String dir = f.desc() ? " DESC" : " ASC";
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add(Math.max(1, Math.min(f.limit(), 1000)));
+        pageArgs.add(Math.max(0, f.offset()));
+        List<Asset> items = jdbc.query("SELECT * FROM asset" + where + " ORDER BY " + order + dir + ", id" + dir
+                + " LIMIT ? OFFSET ?", MAPPER, pageArgs.toArray());
+        return new LibraryPage(((Number) agg.get("c")).longValue(), ((Number) agg.get("b")).longValue(), items);
+    }
+
+    public void setFavorite(long id, boolean favorite) {
+        jdbc.update("UPDATE asset SET favorite = ? WHERE id = ?", favorite ? 1 : 0, id);
+    }
+
+    public void delete(long id) {
+        jdbc.update("DELETE FROM asset WHERE id = ?", id);
+    }
+
     public void forEach(Consumer<Asset> consumer) {
         jdbc.query("SELECT * FROM asset ORDER BY id", rs -> {
             consumer.accept(MAPPER.mapRow(rs, 0));

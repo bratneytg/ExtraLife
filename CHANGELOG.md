@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 — 2026-12-20 (PC)
+- **Archivo** pasa a ser una biblioteca completa: búsqueda por nombre o carpeta; filtros por dispositivo, carpeta, tipo (fotos o vídeos) y favoritas; orden por fecha de captura, fecha de archivado, nombre, tamaño, carpeta o tipo (ascendente o descendente), con cabeceras por mes o carpeta; tamaño de miniatura ajustable y carga continua al desplazarse.
+- Selección múltiple (casilla, Ctrl+clic, Mayús+clic para rangos, Ctrl+A, seleccionar todo lo filtrado) y acciones en bloque: favorita, exportar y eliminar.
+- Menú contextual y visor a pantalla completa con datos (fecha, carpeta del móvil, dispositivo, tamaño, dimensiones, verificación, SHA-256, ruta) y teclas (← → F E Supr Esc). Doble clic abre con la aplicación de Windows.
+- **Abrir** con la aplicación predeterminada, **mostrar en la carpeta**, **copiar la ruta**.
+- **Editar** en el panel (girar, voltear, recortes centrados, brillo, contraste, saturación y calidez) o **con otra aplicación**; siempre sobre una copia en `Imágenes\ExtraLife ediciones`, sin tocar el original archivado.
+- **Exportar** copias de los originales (con sus fechas) a una carpeta.
+- **Eliminar** a la Papelera de reciclaje de Windows junto con su manifiesto (se deshace restaurando desde la Papelera y «Reconstruir índice»).
+- Miniaturas del PC con la orientación EXIF aplicada (también las que recibe el móvil al recuperar).
+- API del panel: `/admin/api/library` (listado con filtros y orden, detalles, miniatura, abrir, mostrar, editar, favoritas, exportar, eliminar).
+
 ## 0.6.0 — 2026-12-20
 ### PC
 - **Espacio de las copias de seguridad** en Inicio: cuánto ocupan en disco el archivo principal (fotos, vídeos, manifiestos), la caché de miniaturas y la copia secundaria, con barra por tipo sobre el disco y botón «Recalcular». Se calcula en segundo plano (cada 15 min, al abrir el panel si tiene más de 10 min y al terminar una copia secundaria). En «Integridad y copia» se ve lo que ocupa la copia secundaria y el espacio de su disco, con aviso si está en el mismo disco que el archivo.
