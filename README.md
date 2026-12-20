@@ -6,23 +6,24 @@ Además, el archivo del PC se describe a sí mismo y basta para recuperarlo todo
 
 | | |
 |---|---|
-| 📱 **App Android** (`android/`) | Kotlin · Jetpack Compose · Material 3 (modo oscuro, Material You) · Room · WorkManager |
-| 💻 **Servidor de PC** (`pc/`) | Java 21 · Spring Boot 3 · SQLite + Flyway · panel web local estilo Windows 11 · icono en la bandeja |
-| 🔒 **Conexión** | HTTPS con certificado fijado por QR · token por dispositivo · Tailscale (funciona con DS-Lite) · Funnel opcional |
+| 📱 **App Android** (`android/`) | Kotlin · Jetpack Compose · Room · WorkManager · galería con 5 diseños, visor con reproductor de vídeo, editor de fotos |
+| 💻 **Servidor de PC** (`pc/`) | Java 21 · Spring Boot 3 · SQLite + Flyway · panel en ventana propia (biblioteca de fotos, espacio, cable USB) · bandeja · instalador `.exe` |
+| 🔒 **Conexión** | HTTPS con certificado fijado por QR · token por dispositivo · **cable USB** (sin red) · Tailscale (funciona con DS-Lite) · Funnel opcional |
 
 Documentación:
 - [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): diagrama, modelo de datos, API, carpetas y manifiestos, sincronización, seguridad y conectividad
 - [docs/INSTALACION.md](docs/INSTALACION.md): compilar, instalar y probar cada parte
 - [docs/PLAN.md](docs/PLAN.md): fases y estado
 - [docs/BITACORA.md](docs/BITACORA.md): registro de lo hecho, decisiones y limitaciones conocidas
+- [CHANGELOG.md](CHANGELOG.md): cambios por versión
 
 ## Inicio rápido
 
 ```powershell
-# PC: compilar, probar y empaquetar (necesita un JDK 21 o superior)
+# PC: compilar, probar, empaquetar y crear el instalador (necesita un JDK 21 o superior)
 cd pc
 .\gradlew.bat build jpackage
-powershell -ExecutionPolicy Bypass -File .\install-windows.ps1
+powershell -ExecutionPolicy Bypass -File .\build-installer.ps1   # → build\installer\ExtraLife-Setup-<versión>.exe
 
 # Android: compilar el APK (necesita el SDK de Android; JDK 17 o superior)
 cd ..\android

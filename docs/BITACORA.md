@@ -1,5 +1,23 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Puesta al día tras cambios hechos en otros chats
+### Petición
+Leer la bitácora y el changelog, actualizar la información y la estructura con lo hecho en otros chats (0.6.0 y 0.7.0).
+
+### Hecho
+- Comprobado que la rama `feature/galeria-y-segundo-plano` tiene la 0.6.0 (espacio de las copias y copias ligeras en la galería del teléfono) y la 0.7.0 (biblioteca de fotos en el panel), encima de la 0.5.1.
+- **Compilación pendiente resuelta**. Esas versiones se escribieron sin acceso a Gradle ni al SDK:
+  - PC: `gradlew build` ✅ (compila y pasa las pruebas).
+  - Android: `assembleRelease testDebugUnitTest` ✅. El primer intento falló en KSP mientras Room generaba el esquema nuevo `app/schemas/…/2.json`; al repetirlo, bien. Ese esquema se añade al repositorio.
+- Documentación al día:
+  - `ARQUITECTURA.md`: diagrama con el cable USB, `GalleryMirror` y el panel en ventana propia; **mapa del código** por paquetes (Android y PC); modelo Room v2 (`RESTORING`, `gallery_copy_id`); restauración a la carpeta exacta; orden de rutas USB → LAN → Tailscale → Funnel.
+  - `README.md` y `PLAN.md`: versiones, estado de las pruebas e hitos nuevos.
+- Versiones actuales: **app Android 0.7.1** (`versionCode` 7; incluye liberar por tandas, hecho en paralelo en otro chat), **PC 0.7.0**.
+
+### Pendiente
+- Instalar la 0.7.1 en el Pixel (tiene la 0.5.1) y la 0.7.0 en el PC, y probar las copias ligeras en Google Fotos y la biblioteca con las fotos reales. La migración por cable sigue en marcha (más de 12 000 archivos); al reinstalar se reanuda sola.
+- La carpeta `Claude outputs/` (captura de otro chat) no se sube al repositorio.
+
 ## 2026-12-20 — Liberar espacio por tandas (app 0.7.1)
 - **Cierre al liberar espacio** (informe del Pixel 8 Pro, 0.5.1): `MediaStore.createTrashRequest` lanzaba «URI list restricted to 2000 per request» con más de 2000 originales verificados.
 - Ahora se libera **por tandas de 1000**, con una confirmación del sistema por tanda. Al aceptar una, se abre la siguiente; si se cancela, se para y lo ya liberado se queda liberado. La pantalla avisa de cuántas tandas habrá y muestra el progreso.

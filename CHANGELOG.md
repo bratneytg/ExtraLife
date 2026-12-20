@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.1 — 2026-12-20 (App Android)
+- Liberar espacio por tandas de 1000 (Android limita a 2000 URI por solicitud y la app se cerraba con selecciones grandes); una confirmación del sistema por tanda, con progreso, y aviso en lugar de cierre si Android rechaza la solicitud
+
 ## 0.7.0 — 2026-12-20 (PC)
 - **Archivo** pasa a ser una biblioteca completa: búsqueda por nombre o carpeta; filtros por dispositivo, carpeta, tipo (fotos o vídeos) y favoritas; orden por fecha de captura, fecha de archivado, nombre, tamaño, carpeta o tipo (ascendente o descendente), con cabeceras por mes o carpeta; tamaño de miniatura ajustable y carga continua al desplazarse.
 - Selección múltiple (casilla, Ctrl+clic, Mayús+clic para rangos, Ctrl+A, seleccionar todo lo filtrado) y acciones en bloque: favorita, exportar y eliminar.

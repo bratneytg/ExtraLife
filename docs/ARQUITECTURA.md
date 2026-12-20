@@ -11,10 +11,12 @@ flowchart LR
     MS[MediaStore] --> SCAN[ScanWorker<br/>WorkManager]
     SCAN --> ROOM[(Room<br/>índice local)]
     ROOM --> UPW[UploadWorker<br/>trozos + SHA-256]
-    UI[UI Material 3<br/>galería, archivar, restaurar] --> ROOM
+    UI[UI Compose · 5 diseños<br/>galería, visor, editor,<br/>archivar, recuperar] --> ROOM
+    ROOM --> MIR[GalleryMirror<br/>copias ligeras en<br/>Pictures/ExtraLife]
     UPW --> NET[Cliente HTTPS<br/>OkHttp + pinning]
   end
   subgraph Red["Conectividad (cifrada)"]
+    USB[Cable USB<br/>adb reverse :8443]
     LAN[Wi-Fi de casa]
     TS[Tailscale<br/>WireGuard, NAT traversal]
     FUN[Tailscale Funnel<br/>opcional, HTTPS público]
@@ -23,11 +25,13 @@ flowchart LR
     API[API /api/v1<br/>HTTPS :8443] --> UPS[UploadService]
     UPS --> STORE[ArchiveStorage<br/>carpetas + manifiestos]
     UPS --> DB[(SQLite<br/>caché del índice)]
-    ADMIN[Panel web local<br/>http://127.0.0.1:8080] --> DB
+    ADMIN[Panel local en ventana propia<br/>http://127.0.0.1:8080<br/>biblioteca, cable USB, espacio] --> DB
     TRAY[Icono bandeja] --> ADMIN
+    USBB[UsbBridgeService<br/>adb reverse] -.-> USB
     STORE --> DISK[(C:\ExtraLife\Archivo)]
     STORE --> BK[(Copia secundaria<br/>disco externo)]
   end
+  NET --> USB --> API
   NET --> LAN --> API
   NET --> TS --> API
   NET --> FUN --> API
@@ -39,11 +43,48 @@ flowchart LR
 |---|---|---|
 | PC backend | Java 21, Spring Boot 3, Gradle | Tu stack habitual; maduro, testeable, OpenAPI con springdoc |
 | PC base de datos | SQLite + Flyway | Un único archivo, sin servicio que instalar, migraciones versionadas. **Solo es caché**: la fuente de verdad son los manifiestos |
-| PC interfaz | Panel web local (HTML/CSS/JS sin framework, estilo Fluent/Windows 11) + `SystemTray` de AWT | Sin dependencias pesadas (JavaFX), se ve igual en cualquier navegador, y la bandeja da presencia nativa |
-| PC instalador | `jpackage` (incluye su propio Java) | Gratis, oficial de OpenJDK. Sin WiX genera *app-image* + script de instalación; con WiX genera MSI |
+| PC interfaz | Panel web local (HTML/CSS/JS sin framework, estilo Fluent/Windows 11) abierto como **ventana propia** (modo `--app` de Edge, o de Chrome) + `SystemTray` de AWT | Sin dependencias pesadas (JavaFX): parece una app nativa, sin pestañas, y la bandeja da presencia nativa |
+| PC instalador | `jpackage` (incluye su propio Java) + **IExpress** (viene con Windows) → `ExtraLife-Setup-<versión>.exe` | Un solo `.exe`, gratis y sin WiX ni Inno Setup. Instala por usuario, crea accesos directos y se desinstala desde Configuración |
+| Cable USB | `adb` (Android SDK Platform-Tools) con `adb reverse tcp:8443 tcp:8443` | Transferir sin Wi-Fi ni datos móviles, por el mismo TLS fijado |
 | Android | Kotlin, Jetpack Compose, Material 3, Room, WorkManager, DataStore, OkHttp, Coil | Stack recomendado por Google, todo de código abierto |
 | QR | ZXing (PC genera, Android escanea con zxing-android-embedded) | Sin Google Play Services, libre |
 | Conectividad remota | **Tailscale** (+ Funnel opcional) | Ver §7 |
+
+## 1 bis. Mapa del código
+
+### App Android — `android/app/src/main/java/com/extralife/app`
+
+| Paquete | Contenido |
+|---|---|
+| `data/db` | Room (`AppDatabase` v2): `media_item`, `activity_entry`, DAO y migraciones. Esquemas en `app/schemas/` |
+| `data/secure` | `PairingStore`: vinculación con el PC (token cifrado con Android Keystore) |
+| `data/settings` | `AppSettings` + DataStore: reglas, automatización, conexión (`ConnectionMode`: AUTO, USB, LAN, TAILSCALE, FUNNEL), datos móviles, apariencia, copia ligera |
+| `domain` | `ArchiveRules`: qué se archiva (antigüedad, carpetas, favoritas, fechas, franja) |
+| `media` | `MediaScanner` (MediaStore → índice), `MediaIo`, `GalleryMirror` (copias ligeras en la galería del sistema) |
+| `net` | `ApiClient` (OkHttp con huella fijada, selección de ruta), DTO |
+| `sync` | `ArchiveEngine` (subida por trozos), `Restorer` (descarga y vuelta a la galería), `Transfers` (trabajo iniciado por el usuario), `Workers` (WorkManager), `TransferRunner`, notificaciones |
+| `edit` | Editor de fotos: `ImagePipeline` (geometría, tono, color, nitidez, filtros), `EditIo` (decodificar y guardar copia con EXIF), `EditorScreen` |
+| `ui` | `AppRoot` (navegación), `MainViewModel`, `screens/` (galería, visor, archivar, recuperar, ajustes desplegables, apariencia), `components/` (efectos, barra), `theme/` (`LookSpec`: Nítido, Papel, Grafito, Terminal, Aurora) |
+| raíz | `ExtraLifeApp` (grafo de dependencias, Coil con vídeo), `MainActivity`, `CrashLog` |
+
+### Servidor de PC — `pc/src/main/java/com/extralife/server`
+
+| Paquete | Contenido |
+|---|---|
+| `upload` | Subidas por trozos, preflight de espacio, pausa de recepción |
+| `storage` | `ArchiveStorage` (carpetas + manifiestos), `DiskSpaceService`, `StorageUsageService` (espacio que ocupan archivo, miniaturas y copia), `PathSanitizer` |
+| `asset` | Índice de archivos (`AssetRepository`), API de archivos para el móvil, `ThumbnailService` (con orientación EXIF) |
+| `library` | Biblioteca del panel: listado con filtros y orden, detalles, abrir, mostrar en carpeta, editar copia, favoritas, exportar, eliminar a la Papelera |
+| `device`, `pairing` | Dispositivos, tokens y emparejamiento por QR |
+| `net` | `NetworkService` (rutas), `TailscaleService` (estado y Funnel), `UsbBridgeService` (cable USB por adb) |
+| `integrity`, `backup`, `recovery` | Verificación SHA-256 periódica, copia secundaria, reconstrucción del índice y adopción de dispositivos |
+| `admin` | API del panel local (`/admin/api/**`), incluido `UsbController` |
+| `system` | Bandeja, `DesktopWindow` (ventana propia e instancia única), arranque con Windows, mantenimiento, exportación de registros |
+| `config`, `settings`, `activity`, `common` | Rutas, TLS, separación de puertos, ajustes, actividad, errores |
+
+Panel (`pc/src/main/resources/static`): `index.html`, `app.js` (Inicio, Vincular, Dispositivos, Integridad y copia, Cable USB, Acceso remoto, Actividad, Ajustes en grupos desplegables), `library.js` (Archivo: biblioteca de fotos), `app.css`, `i18n.js`.
+
+Empaquetado (`pc/`): `build.gradle.kts` (tarea `jpackage`, icono `src/main/packaging/ExtraLife.ico` generado con `tools/MakeIcon.java`), `build-installer.ps1` + `installer/setup.ps1` (instalador `.exe` con IExpress), `install-windows.ps1` (instalación de desarrollo).
 
 ## 2. Modelo de datos
 
@@ -68,8 +109,9 @@ setting(key PK, value)
 media_item(id PK, media_store_id UNIQUE?, uri, display_name, relative_path, bucket,
            size, mime_type, media_type, date_taken, date_modified, date_added,
            width, height, orientation, favorite, sha256,
-           state[LOCAL|QUEUED|UPLOADING|VERIFIED|FREED|FAILED|REMOTE_ONLY],
-           upload_id, bytes_sent, remote_asset_id, thumb_path, archived_at, last_error)
+           state[LOCAL|QUEUED|UPLOADING|VERIFIED|FREED|FAILED|REMOTE_ONLY|RESTORING],
+           upload_id, bytes_sent, remote_asset_id, thumb_path, archived_at, last_error,
+           gallery_copy_id)   -- v2: _ID de la copia ligera publicada en MediaStore (-1 = la borró el usuario)
 activity_entry(id PK, ts, type, message)
 ```
 
@@ -157,7 +199,10 @@ El panel de administración (`/admin/api/**`) **solo** responde por el conector 
 6. **Verificación**: `complete` → el PC recalcula el SHA-256 completo del archivo temporal. Si coincide, lo mueve de forma atómica al destino, escribe el manifiesto y registra el asset → `VERIFIED`. Si no coincide, descarta el archivo temporal y la subida se reinicia.
 7. **Copia ligera**: se genera la miniatura (tamaño y calidad configurables) en el almacenamiento privado de la app.
 8. **Liberar espacio**: solo los elementos `VERIFIED` → `MediaStore.createTrashRequest` (papelera, 30 días) o `createDeleteRequest`. El sistema pide **confirmación al usuario**. Pasan a `FREED`.
-9. **Descargar original / restaurar**: se comprueba el espacio libre del móvil y se descarga con `Range` a un archivo temporal. Se verifica el SHA-256. Después se inserta en MediaStore con el mismo `RELATIVE_PATH`, `DISPLAY_NAME` y `DATE_TAKEN`, usando `IS_PENDING` hasta terminar.
+9. **Descargar original / restaurar** (el botón del visor y la recuperación masiva hacen lo mismo): se comprueba el espacio libre del móvil y se descarga con `Range` a un archivo temporal. Se verifica el SHA-256. Después se devuelve a la galería:
+   - con **«Acceso a todos los archivos»** concedido: se copia a su ruta exacta (también `Android/media/com.whatsapp/…` o `Download/`) con su `lastModified` y se indexa con `MediaScannerConnection`;
+   - sin ese permiso: se inserta en MediaStore con el mismo `RELATIVE_PATH`, `DISPLAY_NAME` y `DATE_TAKEN`, usando `IS_PENDING` hasta terminar. Las carpetas no estándar van a `Pictures/<álbum>` y se avisa.
+   En ambos casos el original aparece en todas las galerías del móvil, y su copia ligera de `Pictures/ExtraLife/` se quita.
 
 ### Ejecución en segundo plano
 
@@ -174,7 +219,7 @@ Las colas viven en Room (`QUEUED`/`UPLOADING`/`RESTORING`), así que sobreviven 
 | Campo | ¿Se restaura? | Detalle |
 |---|---|---|
 | Bytes, EXIF (fecha, cámara, GPS, orientación) | ✅ Idénticos | Se verifica el SHA-256 |
-| Carpeta (`RELATIVE_PATH`) | ✅ | Debe ser una carpeta estándar (DCIM, Pictures…). En `Android/media/com.whatsapp/...`, Android 11+ **no** permite escribir a otras apps: se restaura en `Pictures/WhatsApp Images` como alternativa más cercana, y se avisa |
+| Carpeta (`RELATIVE_PATH`) | ✅ | DCIM y Pictures siempre. En `Android/media/com.whatsapp/...` o `Download/`, Android 11+ solo deja escribir con **«Acceso a todos los archivos»** (opcional, en Ajustes → Liberar y restaurar). Sin ese permiso se restaura en `Pictures/<álbum>` y se avisa |
 | Nombre (`DISPLAY_NAME`) | ✅ | Si ya existe un archivo con ese nombre, Android añade un sufijo ` (1)` |
 | `DATE_TAKEN` | ✅ | Se fija al insertar; además, el escáner lo lee del EXIF |
 | `DATE_MODIFIED` | ⚠️ Parcial | Android lo fija al cerrar el archivo. Se intenta `File.setLastModified` (en algunos casos funciona); si no, queda la fecha de restauración. El valor original sigue en el manifiesto |
@@ -201,7 +246,9 @@ Con DS-Lite no tienes IPv4 pública y no puedes abrir puertos.
 | WireGuard propio | ❌ Necesita un puerto entrante (salvo con IPv6 nativa) | No | Gratis | Descartada |
 | Cloudflare Tunnel | ✅ | Cloudflare termina TLS (ve el contenido) | Gratis | Descartada por privacidad |
 
-El móvil guarda varios *endpoints* (LAN, IP de Tailscale `100.x`, MagicDNS y Funnel) y prueba en orden: LAN → Tailscale → Funnel. Usa el primero que responda a `ping` con el certificado esperado.
+El móvil guarda varios *endpoints* (LAN, IP de Tailscale `100.x`, MagicDNS y Funnel) y añade la ruta **USB** (`https://127.0.0.1:8443`, por `adb reverse`). En modo Automática prueba en orden: USB → LAN → Tailscale → Funnel, y usa el primero que responda a `ping` con el certificado esperado. Los modos fijos (Cable USB, Wi-Fi de casa, Tailscale, Funnel) usan solo esa ruta. Con «Cable USB» el trabajo de transferencia no exige red ni red no medida, así que no gasta datos.
+
+> Gnirehtet y Tailscale no pueden estar activos a la vez en el móvil: ambos son VPN y Android solo admite una. El cable no necesita ninguna.
 
 ## 8. Comprobaciones de espacio (obligatorias)
 

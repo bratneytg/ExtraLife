@@ -2,8 +2,10 @@
 
 Leyenda: ✅ implementado · 🟡 parcial · ⏳ pendiente
 
-> Estado de las pruebas (2026-12-19): el servidor de PC está probado con pruebas automáticas y E2E contra el ejecutable.
-> La app Android compila y pasa sus pruebas unitarias, pero **aún no se ha probado en el Pixel 8 Pro**: es el siguiente paso.
+> Estado (2026-12-20, versión móvil 0.7.1 · PC 0.7.0): las dos partes compilan y pasan sus pruebas.
+> Probado en el Pixel 8 Pro: vinculación, archivado, liberar, restaurar y conexión por cable USB (migración completa en curso).
+> Pendiente de probar en el móvil: copias ligeras en la galería del sistema (0.6.0) y descarga del original a su carpeta (0.5.1).
+> Pendiente de probar con datos reales: biblioteca de fotos del panel (0.7.0).
 
 ## Fase 1 — MVP en red local
 - ✅ Servidor de PC: API `/api/v1`, SQLite + Flyway, TLS autofirmado con *pinning*, emparejamiento por QR, token por dispositivo
@@ -16,7 +18,9 @@ Leyenda: ✅ implementado · 🟡 parcial · ⏳ pendiente
 ## Fase 2 — Acceso remoto
 - ✅ Varios *endpoints* (LAN, Tailscale, MagicDNS, Funnel) con selección automática
 - ✅ Activar y desactivar Tailscale Funnel desde el panel del PC
-- ⏳ Indicador de latencia y de la ruta usada (directa o DERP)
+- ✅ Conexión por **cable USB** (`adb reverse`), sin Wi-Fi ni datos móviles
+- ✅ Datos móviles configurables (manual y automático)
+- 🟡 Ruta usada visible en la app (usb, lan, tailscale…); ⏳ latencia y directa/DERP
 
 ## Fase 3 — Automatización
 - ✅ WorkManager periódico (horas, diario, semanal), condiciones (Wi-Fi, cargando) y franjas horarias
@@ -26,7 +30,7 @@ Leyenda: ✅ implementado · 🟡 parcial · ⏳ pendiente
 
 ## Fase 4 — Restauración y recuperación tras desastre
 - ✅ Descargar el original (con `Range` y verificación de hash)
-- ✅ Restaurar a la galería (carpeta, nombre, `DATE_TAKEN` y favorita)
+- ✅ Restaurar a la galería (carpeta, nombre, `DATE_TAKEN` y favorita); carpeta exacta también para WhatsApp/Descargas con «Acceso a todos los archivos»
 - ✅ Reconstruir el índice desde los manifiestos (PC)
 - ✅ Adoptar un dispositivo anterior tras reinstalar y restaurar todo, por carpetas o por rango de fechas, sin duplicados
 
@@ -37,5 +41,10 @@ Leyenda: ✅ implementado · 🟡 parcial · ⏳ pendiente
 - ✅ Copia secundaria a disco externo o carpeta
 - ✅ Exportación de registros (zip)
 - ✅ Varios móviles
-- ⏳ Instalador MSI (necesita WiX Toolset; hoy se genera *app-image* + script de instalación)
+- ✅ Instalador `.exe` de un solo archivo (IExpress) y ventana propia del panel
+- ✅ Biblioteca de fotos en el panel del PC: buscar, filtrar, ordenar, abrir, editar copia, exportar, eliminar
+- ✅ Espacio que ocupan las copias (panel del PC)
+- ✅ Copias ligeras visibles en la galería del sistema (Android)
+- ✅ Cinco diseños de interfaz, reproductor de vídeo y editor de fotos (Android)
+- ⏳ Instalador MSI (opcional, necesita WiX Toolset)
 - ⏳ Búsqueda por texto y reconocimiento de caras (fuera de alcance)
