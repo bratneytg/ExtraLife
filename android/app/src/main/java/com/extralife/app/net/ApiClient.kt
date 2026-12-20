@@ -249,6 +249,18 @@ class ApiClient(private val pairingProvider: () -> Pairing?, private val modePro
 
     val octetType get() = octet
 
+    @kotlinx.serialization.Serializable
+    data class CheckRequest(val ids: List<Long>)
+
+    @kotlinx.serialization.Serializable
+    data class CheckResponse(val missing: List<Long>)
+
+    /** Ids cuyos archivos NO están de verdad en el disco del PC (falta el archivo o el tamaño no coincide). */
+    suspend fun missingOnPc(ids: List<Long>): List<Long> = withContext(Dispatchers.IO) {
+        val body = json.encodeToString(CheckRequest(ids)).toRequestBody(jsonType)
+        parse<CheckResponse>(call { Request.Builder().url("$it/api/v1/assets/check").post(body) }).missing
+    }
+
     /** Para reproducir un original del PC sin descargarlo: cliente con huella fijada, URL y token. */
     data class Stream(val client: OkHttpClient, val url: String, val token: String)
 

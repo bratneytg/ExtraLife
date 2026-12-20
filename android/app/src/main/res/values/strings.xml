@@ -366,4 +366,8 @@
     <string name="ved_mute">Quitar el sonido</string>
     <string name="ved_res_original">Resolución original</string>
     <string name="ved_hint">Arrastra los extremos para recortar el inicio y el final. Se guarda una copia «_editado.mp4»; el original no se toca.</string>
+    <plurals name="free_missing">
+        <item quantity="one">%1$d archivo no estaba en el PC: no se ha borrado del móvil y se vuelve a subir</item>
+        <item quantity="other">%1$d archivos no estaban en el PC: no se han borrado del móvil y se vuelven a subir</item>
+    </plurals>
 </resources>

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.3 (App Android) · PC 0.8.0 — 2026-12-20
+- **Seguro antes de liberar espacio**: el móvil pide al PC (`POST /api/v1/assets/check`) que confirme que cada archivo sigue en su disco con el tamaño correcto. Los que falten no se borran del móvil y vuelven a subirse; sin conexión con el PC no se libera nada
+
 ## 0.8.2 (App Android) · 0.8.0 (PC) — 2026-12-20
 ### App Android
 - Los vídeos que solo están en el PC se reproducen **directamente desde el PC** (streaming por la misma conexión cifrada) si aún no tienen vídeo reducido; con vídeo reducido se reproduce ese, sin conexión

@@ -220,6 +220,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun freeableItems(): List<MediaItem> = dao.byState(ItemState.VERIFIED).filter { it.uri != null }
 
+    /**
+     * Última comprobación antes de borrar originales del móvil: el PC confirma que cada archivo sigue en su disco
+     * con el tamaño correcto. Los que falten NO se borran y vuelven a la cola de subida. Sin conexión con el PC
+     * se lanza una excepción y no se libera nada.
+     */
+    suspend fun verifyOnPc(batch: List<MediaItem>): List<MediaItem> {
+        val ids = batch.mapNotNull { it.remoteAssetId }
+        val missing = HashSet<Long>()
+        ids.chunked(500).forEach { missing += g.api.missingOnPc(it) }
+        val (bad, ok) = batch.partition { it.remoteAssetId == null || it.remoteAssetId in missing }
+        if (bad.isNotEmpty()) {
+            for (i in bad) dao.update(i.copy(state = ItemState.QUEUED, remoteAssetId = null, lastError = "No estaba en el PC: se vuelve a subir"))
+            g.engine.log("CHECK", "${bad.size} archivos no estaban en el PC: no se liberan y se vuelven a subir")
+            Transfers.start(getApplication(), userInitiated = true)
+            toast(getApplication<Application>().resources.getQuantityString(R.plurals.free_missing, bad.size, bad.size))
+        }
+        return ok
+    }
+
     /** Solicitud del sistema (papelera o borrado) con confirmación del usuario. Solo elementos VERIFIED. */
     fun buildDeleteRequest(items: List<MediaItem>): PendingIntent {
         val uris = items.mapNotNull { it.uri?.let(Uri::parse) }

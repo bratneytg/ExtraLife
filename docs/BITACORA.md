@@ -1,5 +1,16 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Vídeo perdido y verificación antes de liberar (0.8.3)
+- El original de `PXL_20261220_111429830.mp4` **ya no está en el móvil**: se liberó y no está en la papelera. En el móvil solo queda su copia ligera (1,7 MB, creada a las 12:29 a partir del original local), que se ha guardado en `C:\ExtraLife\Recuperado\PXL_20261220_111429830 (versión reducida).mp4`.
+- Cronología en el PC: archivado a las 12:15:56 y desaparecido antes de las 13:00 (primer FileNotFound).
+  - Ningún registro de borrado en el servidor; el manifiesto sigue en su sitio.
+  - No está en la Papelera de reciclaje ni hay detecciones de Defender.
+  - Causa sin determinar (borrado externo, a mano o desde otra sesión, es lo más probable).
+- Defensa nueva:
+  - `POST /api/v1/assets/check`: el servidor comprueba que el archivo existe y que su tamaño coincide;
+  - `MainViewModel.verifyOnPc` antes de cada tanda de «Liberar espacio»: los que falten se vuelven a poner en cola y no se borran; si el PC no responde, no se libera nada;
+  - junto con la corrección de `initUpload` (ya no da por guardado un archivo que falta), un archivo perdido en el PC se recupera desde el móvil mientras el original siga allí.
+
 ## 2026-12-20 — Reproducción de vídeos, icono nuevo y vídeos en el panel (0.8.1–0.8.2 · PC 0.8.0)
 ### 0.8.1: la subida se atascaba con los vídeos
 - Causa: `markVerified` creaba el vídeo reducido dentro de la subida, y algunos vídeos de WhatsApp (GIF animados de 70–200 KB) dejaban la recodificación atascada minutos (huecos de 196 s y 408 s entre archivos). Con 3 subidas en paralelo se bloqueaban las 3.

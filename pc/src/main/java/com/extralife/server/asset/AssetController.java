@@ -73,6 +73,36 @@ public class AssetController {
         return Map.of("stored", assets.existingShas(device.id(), req.sha256() == null ? List.of() : req.sha256()));
     }
 
+    public record CheckRequest(List<Long> ids) {
+    }
+
+    /**
+     * Antes de liberar espacio en el móvil: qué archivos NO están de verdad en el disco del PC (falta el archivo
+     * o su tamaño no coincide). El móvil no borra ninguno de esos y los vuelve a subir.
+     */
+    @PostMapping("/check")
+    @Operation(summary = "Comprueba que los archivos siguen en el disco del PC antes de liberarlos en el móvil")
+    public Map<String, List<Long>> check(@RequestAttribute(DeviceAuthFilter.ATTR) Device device, @RequestBody CheckRequest req) {
+        List<Long> missing = new java.util.ArrayList<>();
+        for (long id : req.ids() == null ? List.<Long>of() : req.ids()) {
+            var a = assets.findById(id).filter(x -> x.deviceId().equals(device.id()));
+            boolean ok = a.isPresent() && checkOnDisk(a.get());
+            if (!ok) {
+                missing.add(id);
+            }
+        }
+        return Map.of("missing", missing);
+    }
+
+    private boolean checkOnDisk(com.extralife.server.asset.Asset a) {
+        try {
+            java.nio.file.Path f = storage.resolveStored(a.storedRelPath());
+            return java.nio.file.Files.isRegularFile(f) && java.nio.file.Files.size(f) == a.size();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @GetMapping("/{id}/manifest")
     @Operation(summary = "Manifiesto del archivo")
     public Manifest manifest(@RequestAttribute(DeviceAuthFilter.ATTR) Device device, @PathVariable long id) {

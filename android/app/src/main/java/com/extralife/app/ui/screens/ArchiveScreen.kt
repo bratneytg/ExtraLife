@@ -250,6 +250,7 @@ fun FreeSpaceScreen(vm: MainViewModel, onBack: () -> Unit) {
     // con una confirmación del sistema por tanda, y se sigue con la siguiente al aceptar.
     var remaining by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var freedSoFar by remember { mutableStateOf(0) }
+    var requestedSize by remember { mutableStateOf(0) } // tamaño de la tanda pedida (puede quitarse alguno al verificar)
     fun launchBatch(launch: (List<MediaItem>) -> Unit) {
         val batch = remaining.take(MainViewModel.DELETE_BATCH)
         if (batch.isEmpty()) { onBack(); return }
@@ -262,7 +263,7 @@ fun FreeSpaceScreen(vm: MainViewModel, onBack: () -> Unit) {
         if (r.resultCode == Activity.RESULT_OK) {
             vm.onDeleteConfirmed(pending)
             freedSoFar += pending.size
-            remaining = remaining.drop(pending.size)
+            remaining = remaining.drop(requestedSize)
             pending = emptyList()
             if (remaining.isEmpty()) onBack() else next++
         } else {
@@ -271,7 +272,16 @@ fun FreeSpaceScreen(vm: MainViewModel, onBack: () -> Unit) {
             if (freedSoFar > 0) onBack()
         }
     }
-    fun start(batch: List<MediaItem>) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun start(requested: List<MediaItem>) = scope.launch {
+        // El PC confirma antes que cada original sigue a salvo en su disco; si no, ese no se borra
+        val batch = runCatching { vm.verifyOnPc(requested) }.getOrElse { e ->
+            pending = emptyList(); remaining = emptyList()
+            vm.toast(e.message ?: e.toString()); return@launch
+        }
+        if (batch.isEmpty()) { pending = emptyList(); remaining = remaining.drop(requested.size); if (remaining.isEmpty()) onBack() else next++; return@launch }
+        pending = batch
+        requestedSize = requested.size
         runCatching { vm.buildDeleteRequest(batch) }
             .onSuccess { launcher.launch(IntentSenderRequest.Builder(it.intentSender).build()) }
             .onFailure { e -> pending = emptyList(); remaining = emptyList(); vm.toast(e.message ?: e.toString()) }
