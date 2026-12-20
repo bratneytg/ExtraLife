@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.extralife.app.media.VideoTools
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.extralife.app.R
@@ -101,13 +102,27 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
     // Versión mostrada por foto: true = copia reducida, false = original
     val reducedChoice = remember { mutableStateMapOf<Long, Boolean>() }
     fun showsReduced(it: MediaItem) = reducedChoice[it.id] ?: (it.uri == null && originals[it.id] == null)
-    fun hasReduced(it: MediaItem) = it.thumbPath?.let { p -> File(p).exists() } == true
-    fun modelFor(it: MediaItem): Any? =
-        if (showsReduced(it) && hasReduced(it)) File(it.thumbPath!!) else originals[it.id] ?: it.uri ?: it.thumbPath?.let(::File)
+    // Copia reducida: JPEG para fotos; MP4 de calidad reducida para vídeos
+    fun reducedFile(it: MediaItem): File? =
+        (if (it.mediaType == "video") it.previewPath else it.thumbPath)?.let(::File)?.takeIf { f -> f.exists() }
+    fun hasReduced(it: MediaItem) = reducedFile(it) != null
+    fun frame(it: MediaItem) = it.thumbPath?.let(::File)?.takeIf { f -> f.exists() }
+    fun modelFor(it: MediaItem): Any? = when {
+        it.mediaType == "video" -> frame(it) ?: originals[it.id] ?: it.uri // fotograma hasta pulsar ▶
+        showsReduced(it) && hasReduced(it) -> reducedFile(it)
+        else -> originals[it.id] ?: it.uri ?: frame(it)
+    }
     var playing by remember { mutableStateOf<Long?>(null) }
+    var playingUri by remember { mutableStateOf<Uri?>(null) }
     fun play(it: MediaItem) {
-        if (it.uri != null || originals[it.id] != null) playing = it.id
-        else if (it.remoteAssetId != null && it.sha256 != null) fetchOriginal(it) { u -> originals[it.id] = u; playing = it.id }
+        val local = originals[it.id] ?: it.uri?.let(Uri::parse)
+        val reduced = reducedFile(it)
+        when {
+            // Vídeo reducido elegido, o sin original en el móvil: se ve sin descargar nada
+            reduced != null && (showsReduced(it) || local == null) -> { playingUri = Uri.fromFile(reduced); playing = it.id }
+            local != null -> { playingUri = local; playing = it.id }
+            it.remoteAssetId != null && it.sha256 != null -> fetchOriginal(it) { u -> originals[it.id] = u; playingUri = u; playing = it.id }
+        }
     }
     val ctx = LocalContext.current
     val current = items.getOrNull(pager.currentPage) ?: return
@@ -119,8 +134,7 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
             val item = items.getOrNull(page) ?: return@HorizontalPager
             if (item.mediaType == "video" && playing == item.id && page == pager.currentPage) {
                 // Reproductor integrado: el vídeo se ve sin salir de la app
-                val videoUri = originals[item.id] ?: item.uri?.let(Uri::parse)
-                if (videoUri != null) VideoPlayer(videoUri, onControls = { chrome = it })
+                playingUri?.let { VideoPlayer(it, onControls = { v -> chrome = v }) }
             } else {
                 ZoomableMedia(item, modelFor(item), onTap = { chrome = !chrome },
                     onDrag = { dismiss = it }, onDismiss = onBack, onPlay = { play(item) })
@@ -140,11 +154,18 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                     Text(dateText(current.dateTaken), color = Color.White, style = MaterialTheme.typography.titleSmall)
                     Text(current.displayName, color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
-                if (current.mediaType == "image" && hasReduced(current) && (current.uri != null || current.remoteAssetId != null)) {
+                if (hasReduced(current) && (current.uri != null || current.remoteAssetId != null)) {
                     VersionToggle(reduced = showsReduced(current) ) { wantReduced ->
+                        val wasPlaying = playing == current.id
                         if (!wantReduced && current.uri == null && originals[current.id] == null) {
-                            fetchOriginal(current) { u -> originals[current.id] = u; reducedChoice[current.id] = false }
-                        } else reducedChoice[current.id] = wantReduced
+                            fetchOriginal(current) { u ->
+                                originals[current.id] = u; reducedChoice[current.id] = false
+                                if (wasPlaying) { playingUri = u; playing = current.id }
+                            }
+                        } else {
+                            reducedChoice[current.id] = wantReduced
+                            if (wasPlaying) play(current) // sigue reproduciendo la versión elegida
+                        }
                     }
                 }
                 StateBadge(current.state, Modifier.padding(start = 8.dp, end = 12.dp))
@@ -160,9 +181,18 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 ViewerAction(Icons.Outlined.Share, stringResource(R.string.share)) {
-                    val uri = originals[current.id] ?: current.uri?.let(Uri::parse)
+                    // Se comparte la versión que se está viendo: original o copia reducida (foto o vídeo)
+                    val reduced = reducedFile(current)
+                    val useReduced = reduced != null && (showsReduced(current) || (current.uri == null && originals[current.id] == null))
+                    val uri = if (useReduced) FileProvider.getUriForFile(ctx, ctx.packageName + ".files", reduced!!)
+                    else originals[current.id] ?: current.uri?.let(Uri::parse)
+                    val type = when {
+                        useReduced && current.mediaType == "video" -> "video/mp4"
+                        useReduced -> "image/jpeg"
+                        else -> current.mimeType ?: if (current.mediaType == "video") "video/*" else "image/*"
+                    }
                     if (uri != null) ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                        type = current.mimeType ?: "image/*"
+                        this.type = type
                         putExtra(Intent.EXTRA_STREAM, uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }, null))
@@ -174,7 +204,8 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                         if (pairing == null) onConnect() else vm.backupOne(current)
                     }
                 }
-                if (current.mediaType == "image" && (current.uri != null || current.remoteAssetId != null)) {
+                if (current.uri != null || current.remoteAssetId != null) {
+                    // Fotos: editor de fotos · Vídeos: editor de vídeo (recortar, girar, sin sonido, resolución)
                     ViewerAction(Icons.Outlined.Tune, stringResource(R.string.edit)) { onEdit(current.id) }
                 }
                 if (current.remoteAssetId != null && current.uri == null) {
@@ -226,7 +257,17 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                 Info(stringResource(R.string.info_original), bytes(current.size) + origRes +
                         if (current.uri == null) " · " + stringResource(R.string.info_on_pc) else "")
                 val thumb = current.thumbPath?.let(::File)?.takeIf { it.exists() }
-                if (thumb != null) {
+                val vprev = current.previewPath?.let(::File)?.takeIf { it.exists() && current.mediaType == "video" }
+                if (current.mediaType == "video") {
+                    val oi = remember(current.id) { current.uri?.let { VideoTools.info(ctx, Uri.parse(it)) } }
+                    oi?.let { Info(stringResource(R.string.info_duration), duration(it.durationMs)) }
+                }
+                if (vprev != null) {
+                    val vi = remember(vprev.path) { VideoTools.info(ctx, vprev) }
+                    val pct = if (current.size > 0) " · ${(vprev.length() * 100 / current.size).coerceAtLeast(1)} %" else ""
+                    Info(stringResource(R.string.info_reduced_video), bytes(vprev.length()) +
+                            (vi?.let { " · ${it.width} × ${it.height} · ${duration(it.durationMs)}" } ?: "") + pct)
+                } else if (thumb != null) {
                     val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     android.graphics.BitmapFactory.decodeFile(thumb.path, o)
                     val pct = if (current.size > 0) " · ${(thumb.length() * 100 / current.size).coerceAtLeast(1)} %" else ""
@@ -407,4 +448,9 @@ private fun VideoPlayer(uri: Uri, onControls: (Boolean) -> Unit) {
         },
         modifier = Modifier.fillMaxSize(),
     )
+}
+
+private fun duration(ms: Long): String {
+    val t = ms / 1000
+    return if (t >= 3600) "%d:%02d:%02d".format(t / 3600, t / 60 % 60, t % 60) else "%d:%02d".format(t / 60, t % 60)
 }

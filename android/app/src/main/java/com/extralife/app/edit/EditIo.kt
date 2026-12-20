@@ -129,4 +129,48 @@ class EditIo(private val context: Context, private val io: MediaIo, private val 
             ExifInterface.TAG_IMAGE_DESCRIPTION, ExifInterface.TAG_ARTIST, ExifInterface.TAG_COPYRIGHT,
         )
     }
+
+    /** Fuente de un vídeo como URI que entiende Media3 (contenido local o archivo descargado del PC). */
+    fun uriOf(s: Source): Uri = when (s) {
+        is Source.Content -> s.uri
+        is Source.Local -> Uri.fromFile(s.file)
+    }
+
+    /**
+     * Vídeo editado: se exporta con Media3 y se guarda como «<nombre>_editado.mp4» junto al original
+     * (o en Películas/<álbum> si Android no permite esa carpeta), con la fecha de captura del original.
+     */
+    suspend fun saveVideo(item: MediaItem, opts: com.extralife.app.media.VideoTools.Options, onProgress: (Float) -> Unit): Uri {
+        val src = source(item)
+        val tmp = File(File(context.cacheDir, "edits").apply { mkdirs() }, "${item.id}_editado.mp4")
+        try {
+            restorer.requireSpace(item.size)
+            com.extralife.app.media.VideoTools.export(context, uriOf(src), tmp, opts) { onProgress(it / 100f * 0.95f) }
+            return withContext(Dispatchers.IO) {
+                val (relPath, _) = restorer.writableRelativePath(item.relativePath, isVideo = true, bucket = item.bucket)
+                val values = ContentValues().apply {
+                    put(MediaStore.Video.Media.DISPLAY_NAME, "${item.displayName.substringBeforeLast('.')}_editado.mp4")
+                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                    put(MediaStore.Video.Media.RELATIVE_PATH, relPath)
+                    put(MediaStore.Video.Media.DATE_TAKEN, item.dateTaken)
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
+                    ?: error("Android no permitió crear el vídeo editado")
+                try {
+                    resolver.openOutputStream(uri, "w")!!.use { out -> tmp.inputStream().use { it.copyTo(out, 1 shl 20) } }
+                    resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+                } catch (e: Exception) {
+                    resolver.delete(uri, null, null)
+                    throw e
+                }
+                onProgress(1f)
+                uri
+            }
+        } finally {
+            tmp.delete()
+            if (src is Source.Local && item.uri == null) src.file.delete()
+        }
+    }
 }

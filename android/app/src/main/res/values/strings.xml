@@ -350,4 +350,20 @@
     <string name="set_pause_desc">Detiene la subida (o restauración) en curso sin perder la cola: lo ya enviado queda en el PC y el archivo a medias sigue desde el último trozo al reanudar.</string>
     <string name="backup_started_first">%1$s se sube la primera de la cola</string>
     <string name="backup_started_alone">Subiendo %1$s (el resto de la migración sigue en pausa)</string>
+    <!-- 0.8.0: copia ligera en vídeo -->
+    <string name="set_video_preview">Copia ligera de los vídeos</string>
+    <string name="set_video_frame">Solo fotograma</string>
+    <string name="set_video_preview_sum">vídeo %1$dp</string>
+    <string name="set_video_preview_desc">Al archivar un vídeo se guarda en el móvil una versión reducida (H.264, unos 9 MB por minuto en 480p y 19 MB en 720p) para verlo sin descargar el original. El original sigue en el PC y se recupera con «Descargar original».</string>
+    <string name="set_video_preview_make">Crear vídeos reducidos de los ya liberados (%1$d)</string>
+    <string name="vpreview_title">Creando vídeos reducidos</string>
+    <string name="preview_progress">%1$d de %2$d · %3$s</string>
+    <string name="preview_started">Creando vídeos reducidos en segundo plano: se descarga cada original del PC, se reduce y se borra la descarga</string>
+    <string name="info_reduced_video">Vídeo reducido</string>
+    <string name="info_duration">Duración</string>
+    <string name="ved_saved">Vídeo editado guardado como copia nueva junto al original</string>
+    <string name="ved_rotate">Girar 90°</string>
+    <string name="ved_mute">Quitar el sonido</string>
+    <string name="ved_res_original">Resolución original</string>
+    <string name="ved_hint">Arrastra los extremos para recortar el inicio y el final. Se guarda una copia «_editado.mp4»; el original no se toca.</string>
 </resources>

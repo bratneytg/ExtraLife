@@ -62,6 +62,8 @@ data class MediaItem(
     val lastError: String? = null,
     /** _ID en MediaStore de la copia ligera publicada en Pictures/ExtraLife para la galería del sistema. */
     val galleryCopyId: Long? = null,
+    /** Vídeos: copia ligera en vídeo (MP4 de calidad reducida) en almacenamiento privado. */
+    val previewPath: String? = null,
 )
 
 @Entity(tableName = "activity_entry")
@@ -73,7 +75,7 @@ data class ActivityEntry(
 )
 
 /** Lo que decide si un elemento necesita copia en la galería del sistema (sin galleryCopyId, para no reaccionar a sí misma). */
-data class MirrorKey(val id: Long, val state: ItemState, val uri: String?, val thumbPath: String?)
+data class MirrorKey(val id: Long, val state: ItemState, val uri: String?, val thumbPath: String?, val previewPath: String?)
 
 data class FolderCount(val relativePath: String, val count: Int, val bytes: Long)
 data class StateSummary(val state: ItemState, val count: Int, val bytes: Long)
@@ -174,12 +176,19 @@ interface MediaDao {
 
     // Solo lo que puede necesitar copia en la galería del sistema (cientos de filas, no toda la galería),
     // para que no cueste nada re-ejecutarla con cada archivo que se sube.
-    @Query("SELECT id, state, uri, thumbPath FROM media_item WHERE state IN ('FREED','REMOTE_ONLY','RESTORING') OR galleryCopyId IS NOT NULL")
+    @Query("SELECT id, state, uri, thumbPath, previewPath FROM media_item WHERE state IN ('FREED','REMOTE_ONLY','RESTORING') OR galleryCopyId IS NOT NULL")
     fun observeMirrorKeys(): Flow<List<MirrorKey>>
 
     /** Olvida las copias publicadas (no las que borró el usuario, marcadas con -1) para regenerarlas. */
     @Query("UPDATE media_item SET galleryCopyId = NULL WHERE galleryCopyId > 0")
     suspend fun clearGalleryCopies()
+
+    @Query("UPDATE media_item SET previewPath = :path WHERE id = :id")
+    suspend fun setPreview(id: Long, path: String?)
+
+    /** Vídeos ya fuera del móvil sin vídeo reducido (para crearlo descargando el original del PC). */
+    @Query("SELECT * FROM media_item WHERE mediaType = 'video' AND previewPath IS NULL AND remoteAssetId IS NOT NULL AND uri IS NULL AND state IN ('FREED','REMOTE_ONLY')")
+    suspend fun videosWithoutPreview(): List<MediaItem>
 
     @Query("UPDATE media_item SET galleryCopyId = :copyId WHERE id = :id")
     suspend fun setGalleryCopy(id: Long, copyId: Long?)
@@ -208,7 +217,7 @@ class Converters {
     fun toState(s: String): ItemState = ItemState.valueOf(s)
 }
 
-@Database(entities = [MediaItem::class, ActivityEntry::class], version = 2, exportSchema = true)
+@Database(entities = [MediaItem::class, ActivityEntry::class], version = 3, exportSchema = true)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun media(): MediaDao
@@ -222,7 +231,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** 0.8.0: copia ligera en vídeo para los vídeos. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE media_item ADD COLUMN previewPath TEXT")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "extralife.db").addMigrations(MIGRATION_1_2).build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "extralife.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
     }
 }

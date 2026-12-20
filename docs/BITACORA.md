@@ -1,5 +1,36 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Copia ligera en vídeo y opciones de vídeo en el visor (0.8.0)
+### Petición
+Copia ligera de los vídeos como vídeo de calidad reducida, recuperable en su versión original. Que los vídeos se puedan reproducir en la app y tengan las mismas opciones (adaptadas) que las fotos.
+
+### Hecho
+- `media/VideoTools`: Media3 Transformer (`media3-transformer`/`media3-effect` 1.6.1), con códec por hardware.
+  - Exporta H.264/AAC con lado corto reducido (`Presentation` calculado a partir de la resolución girada), bitrate según la resolución (360p 0,7 Mbps, 480p 1,2, 720p 2,5), recorte (`ClippingConfiguration`), giro (`ScaleAndRotateTransformation`) y sin sonido.
+  - `info()` da la resolución girada y la duración (`MediaMetadataRetriever`).
+- `ArchiveEngine.markVerified`: para vídeos crea `previews/<sha>.mp4` (ajuste `videoPreviewShortSide`, 480 por defecto; 0 = solo fotograma). Si falla, queda el fotograma.
+- `PreviewWorker` («Crear vídeos reducidos de los ya liberados»): por cada vídeo FREED o REMOTE_ONLY sin vídeo reducido, descarga verificada del PC → reducir → borrar la descarga. Para si falta espacio y reintenta si se corta la conexión.
+- `GalleryMirror`:
+  - los vídeos con versión reducida se publican como MP4 en la colección de vídeo;
+  - la consulta se hace sobre `MediaStore.Files` (fotos y vídeos);
+  - si cambia el tipo de copia (fotograma → MP4), se sustituye.
+- Visor:
+  - `reducedFile()` es el JPEG para las fotos y el MP4 para los vídeos; el selector Original/Reducida vale también para vídeos;
+  - ▶ reproduce la versión elegida, o la reducida si no hay original en el móvil;
+  - compartir usa la versión visible (FileProvider con `previews/` y `thumbs/`);
+  - la info muestra la duración y el vídeo reducido.
+- `VideoEditorScreen`: vista previa con ExoPlayer (bucle dentro del recorte, giro en vivo, silencio), `RangeSlider`, giro de 90° y resolución. `EditIo.saveVideo` guarda «_editado.mp4» junto al original con su `DATE_TAKEN`.
+- Copias ligeras de fotos decodificadas con `ImageDecoder` al tamaño configurado: `loadThumbnail` devolvía unos 286 × 510.
+- Base de datos v3 (`previewPath`), migración 2→3 y esquema `3.json`.
+
+### Verificado / pendiente
+- Compila y pasa las pruebas. Instalada en el Pixel: abre sin errores y la migración de la base de datos v2→v3 funciona. La migración grande ya había terminado (17,3 GB liberados).
+- **Sin probar en el móvil**, porque el usuario lo estaba usando:
+  - la creación del vídeo reducido;
+  - el reproductor del reducido;
+  - el editor de vídeo;
+  - la copia en vídeo en Google Fotos.
+
 ## 2026-12-20 — Migración lenta y memoria del PC (0.7.6–0.7.7)
 ### Petición
 La migración va mucho más lenta que antes y la memoria del PC está disparada. Prioridad: que vaya lo más rápido posible.

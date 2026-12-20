@@ -61,12 +61,30 @@ class MediaIo(private val context: Context) {
         }
     }
 
-    /** Copia ligera para navegar rápido: JPEG del tamaño y calidad configurados, en almacenamiento privado. */
+    /**
+     * Copia ligera para navegar rápido: JPEG del tamaño y calidad configurados, en almacenamiento privado.
+     * Las fotos se decodifican desde el original al tamaño pedido (la miniatura del sistema es mucho más
+     * pequeña, ~512 px); los vídeos usan un fotograma del propio vídeo.
+     */
     fun makeThumbnail(item: MediaItem, maxSize: Int, quality: Int): String? = runCatching {
         val uri = Uri.parse(item.uri ?: return null)
-        val bmp = context.contentResolver.loadThumbnail(uri, Size(maxSize, maxSize), null)
-        saveThumb(bmp, "${item.sha256 ?: item.id}.jpg", quality)
+        val bmp = if (item.mediaType == "image") runCatching {
+            android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(context.contentResolver, uri)) { d, info, _ ->
+                val w = info.size.width; val h = info.size.height
+                val scale = minOf(1f, maxSize.toFloat() / maxOf(w, h))
+                d.setTargetSize((w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1))
+                d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        }.getOrNull() else null
+        saveThumb(bmp ?: context.contentResolver.loadThumbnail(uri, Size(maxSize, maxSize), null), "${item.sha256 ?: item.id}.jpg", quality)
     }.getOrNull()
+
+    /** Copia ligera de un vídeo: MP4 de calidad reducida (lado corto [shortSide]) a partir de [source]. */
+    suspend fun makeVideoPreview(item: MediaItem, source: Uri, shortSide: Int, onProgress: (Int) -> Unit = {}): String {
+        val out = File(VideoTools.previewDir(context), "${item.sha256 ?: item.id}.mp4")
+        VideoTools.export(context, source, out, VideoTools.previewOptions(shortSide), onProgress)
+        return out.absolutePath
+    }
 
     fun saveThumbBytes(bytes: ByteArray, name: String): String {
         val f = File(thumbDir(), name)

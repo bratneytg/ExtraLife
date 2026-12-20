@@ -2,7 +2,7 @@
 
 Leyenda: ✅ implementado · 🟡 parcial · ⏳ pendiente
 
-> Estado (2026-12-20, versión móvil 0.7.7 · PC 0.7.0): las dos partes compilan y pasan sus pruebas.
+> Estado (2026-12-20, versión móvil 0.8.0 · PC 0.7.0): las dos partes compilan y pasan sus pruebas.
 > Probado en el Pixel 8 Pro: vinculación, archivado, liberar, restaurar y conexión por cable USB (migración completa en curso).
 > Pendiente de probar en el móvil: copias ligeras en la galería del sistema (0.6.0) y descarga del original a su carpeta (0.5.1).
 > Pendiente de probar con datos reales: biblioteca de fotos del panel (0.7.0).
@@ -47,5 +47,6 @@ Leyenda: ✅ implementado · 🟡 parcial · ⏳ pendiente
 - ✅ Espacio que ocupan las copias (panel del PC)
 - ✅ Copias ligeras visibles en la galería del sistema (Android)
 - ✅ Cinco diseños de interfaz, reproductor de vídeo y editor de fotos (Android)
+- ✅ Copia ligera en vídeo reducido y editor de vídeo (Android)
 - ⏳ Instalador MSI (opcional, necesita WiX Toolset)
 - ⏳ Búsqueda por texto y reconocimiento de caras (fuera de alcance)

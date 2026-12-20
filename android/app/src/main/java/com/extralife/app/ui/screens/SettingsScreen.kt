@@ -247,7 +247,8 @@ fun SettingsScreen(vm: MainViewModel, onPair: () -> Unit, onActivity: () -> Unit
 
             // ---- Copia ligera ----
             SettingsGroup("thumb", open, ::toggle, Icons.Outlined.PhotoSizeSelectLarge, stringResource(R.string.set_thumb),
-                "${s.thumbSize} px · ${s.thumbQuality} %") {
+                "${s.thumbSize} px · ${s.thumbQuality} % · " +
+                    (if (s.videoPreviewShortSide > 0) stringResource(R.string.set_video_preview_sum, s.videoPreviewShortSide) else stringResource(R.string.set_video_frame))) {
                 Hint(stringResource(R.string.set_thumb_desc))
                 Text(stringResource(R.string.set_thumb_size, s.thumbSize), Modifier.padding(horizontal = 16.dp))
                 FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -258,6 +259,22 @@ fun SettingsScreen(vm: MainViewModel, onPair: () -> Unit, onActivity: () -> Unit
                 Text(stringResource(R.string.set_thumb_quality, s.thumbQuality), Modifier.padding(start = 16.dp, top = 8.dp))
                 Slider(s.thumbQuality.toFloat(), { v -> vm.updateSettings { it.copy(thumbQuality = v.toInt()) } }, valueRange = 40f..95f,
                     modifier = Modifier.padding(horizontal = 16.dp))
+                // Vídeos: copia ligera en vídeo reducido (o solo un fotograma)
+                Text(stringResource(R.string.set_video_preview), Modifier.padding(start = 16.dp, top = 12.dp))
+                FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0, 360, 480, 720).forEach { side ->
+                        FilterChip(s.videoPreviewShortSide == side, { vm.updateSettings { it.copy(videoPreviewShortSide = side) } },
+                            label = { Text(if (side == 0) stringResource(R.string.set_video_frame) else "${side}p") })
+                    }
+                }
+                Hint(stringResource(R.string.set_video_preview_desc))
+                var missing by remember { mutableStateOf(0) }
+                androidx.compose.runtime.LaunchedEffect(s.videoPreviewShortSide) { missing = vm.videosWithoutPreview() }
+                if (missing > 0 && s.videoPreviewShortSide > 0) {
+                    OutlinedButton(onClick = { vm.makeMissingPreviews() }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        Text(stringResource(R.string.set_video_preview_make, missing))
+                    }
+                }
                 SwitchRow(stringResource(R.string.set_system_gallery), stringResource(R.string.set_system_gallery_desc),
                     s.showInSystemGallery) { v -> vm.updateSettings { it.copy(showInSystemGallery = v) } }
             }

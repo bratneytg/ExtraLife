@@ -192,7 +192,11 @@ fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
                             onSkip = { nav.popBackStack() })
                     }
                     composable("edit/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
-                        com.extralife.app.edit.EditorScreen(vm, entry.arguments!!.getLong("id"), onClose = { nav.popBackStack() })
+                        val id = entry.arguments!!.getLong("id")
+                        // Fotos → editor de fotos · Vídeos → editor de vídeo
+                        if (vm.items.value.firstOrNull { it.id == id }?.mediaType == "video")
+                            com.extralife.app.edit.VideoEditorScreen(vm, id, onClose = { nav.popBackStack() })
+                        else com.extralife.app.edit.EditorScreen(vm, id, onClose = { nav.popBackStack() })
                     }
                     composable(
                         "view/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType }),

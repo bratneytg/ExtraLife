@@ -60,10 +60,10 @@ flowchart LR
 | `data/secure` | `PairingStore`: vinculación con el PC (token cifrado con Android Keystore) |
 | `data/settings` | `AppSettings` + DataStore: reglas, automatización, conexión (`ConnectionMode`: AUTO, USB, LAN, TAILSCALE, FUNNEL), datos móviles, apariencia, copia ligera |
 | `domain` | `ArchiveRules`: qué se archiva (antigüedad, carpetas, favoritas, fechas, franja) |
-| `media` | `MediaScanner` (MediaStore → índice), `MediaIo`, `GalleryMirror` (copias ligeras en la galería del sistema) |
+| `media` | `MediaScanner` (MediaStore → índice), `MediaIo`, `GalleryMirror` (copias ligeras en la galería del sistema), `VideoTools` (Media3 Transformer: vídeo reducido y edición) |
 | `net` | `ApiClient` (OkHttp con huella fijada, selección de ruta), DTO |
 | `sync` | `ArchiveEngine` (subida por trozos), `Restorer` (descarga y vuelta a la galería), `Transfers` (trabajo iniciado por el usuario), `Workers` (WorkManager), `TransferRunner`, notificaciones |
-| `edit` | Editor de fotos: `ImagePipeline` (geometría, tono, color, nitidez, filtros), `EditIo` (decodificar y guardar copia con EXIF), `EditorScreen` |
+| `edit` | Editor de fotos (`ImagePipeline`, `EditorScreen`) y de vídeo (`VideoEditorScreen`); `EditIo` carga el original y guarda la copia editada |
 | `ui` | `AppRoot` (navegación), `MainViewModel`, `screens/` (galería, visor, archivar, recuperar, ajustes desplegables, apariencia), `components/` (efectos, barra), `theme/` (`LookSpec`: Nítido, Papel, Grafito, Terminal, Aurora) |
 | raíz | `ExtraLifeApp` (grafo de dependencias, Coil con vídeo), `MainActivity`, `CrashLog` |
 
@@ -111,7 +111,8 @@ media_item(id PK, media_store_id UNIQUE?, uri, display_name, relative_path, buck
            width, height, orientation, favorite, sha256,
            state[LOCAL|QUEUED|UPLOADING|VERIFIED|FREED|FAILED|REMOTE_ONLY|RESTORING],
            upload_id, bytes_sent, remote_asset_id, thumb_path, archived_at, last_error,
-           gallery_copy_id)   -- v2: _ID de la copia ligera publicada en MediaStore (-1 = la borró el usuario)
+           gallery_copy_id,   -- v2: _ID de la copia ligera publicada en MediaStore (-1 = la borró el usuario)
+           preview_path)      -- v3: vídeo reducido (MP4) de los vídeos
 activity_entry(id PK, ts, type, message)
 ```
 

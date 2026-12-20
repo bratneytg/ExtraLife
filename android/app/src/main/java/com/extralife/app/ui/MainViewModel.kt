@@ -355,6 +355,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelTransfers() = Transfers.cancel(getApplication())
+
+    /** Cuántos vídeos fuera del móvil no tienen todavía vídeo reducido. */
+    suspend fun videosWithoutPreview() = dao.videosWithoutPreview().size
+
+    fun makeMissingPreviews() = viewModelScope.launch(safe) {
+        com.extralife.app.sync.WorkScheduler.makePreviews(getApplication(), g.settings.current())
+        toast(getApplication<Application>().getString(R.string.preview_started))
+    }
     /** Pausa la migración sin perder la cola; «Reanudar» sigue donde se quedó. */
     fun pauseTransfers() = Transfers.pause(getApplication())
     fun resumeTransfers() = Transfers.resume(getApplication())

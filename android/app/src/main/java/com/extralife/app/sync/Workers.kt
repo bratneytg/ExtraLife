@@ -78,6 +78,17 @@ object WorkScheduler {
         WorkManager.getInstance(context).enqueueUniqueWork("$UPLOAD-only-${ids.joinToString("-")}", ExistingWorkPolicy.KEEP, req)
     }
 
+    const val PREVIEWS = "extralife-previews"
+
+    /** Crea el vídeo reducido de los vídeos que ya no están en el móvil (descargando el original del PC). */
+    fun makePreviews(context: Context, s: AppSettings) {
+        val req = OneTimeWorkRequestBuilder<PreviewWorker>()
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(network(s, allowMetered = s.allowMobileData)).build())
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(PREVIEWS, ExistingWorkPolicy.KEEP, req)
+    }
+
     /** Subida de la cola: inmediata (acción del usuario) o con las condiciones configuradas. */
     fun upload(context: Context, s: AppSettings, userInitiated: Boolean) {
         val b = OneTimeWorkRequestBuilder<UploadWorker>()
@@ -174,5 +185,55 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     companion object {
         const val KEY_USER = "user"
         const val KEY_ONLY = "only"
+    }
+}
+
+/**
+ * Vídeos reducidos de los vídeos ya liberados (o que solo están en el PC): descarga el original verificado,
+ * lo recodifica en calidad reducida y borra la descarga. Uno a uno, con notificación de progreso.
+ */
+class PreviewWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+
+    private fun foreground(text: String, done: Long, total: Long) = ForegroundInfo(
+        Notifications.ID_PROGRESS,
+        Notifications.progress(applicationContext, applicationContext.getString(R.string.vpreview_title), text, done, total),
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+    )
+
+    override suspend fun getForegroundInfo(): ForegroundInfo = foreground("", 0, 0)
+
+    override suspend fun doWork(): Result {
+        val g = (applicationContext as ExtraLifeApp).graph
+        val s = g.settings.current()
+        val shortSide = s.videoPreviewShortSide.takeIf { it > 0 } ?: return Result.success()
+        val todo = g.db.media().videosWithoutPreview()
+        if (todo.isEmpty()) return Result.success()
+        var made = 0
+        for ((i, item) in todo.withIndex()) {
+            val text = applicationContext.getString(R.string.preview_progress, i + 1, todo.size, item.displayName)
+            runCatching { setForeground(foreground(text, i.toLong(), todo.size.toLong())) }
+            try {
+                val file = g.restorer.download(item.remoteAssetId!!, item.sha256!!, item.size)
+                try {
+                    val path = g.io.makeVideoPreview(item, android.net.Uri.fromFile(file), shortSide)
+                    g.db.media().setPreview(item.id, path)
+                    made++
+                } finally {
+                    file.delete()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: com.extralife.app.sync.Restorer.NoSpaceException) {
+                g.engine.log("PREVIEW", e.message ?: "Sin espacio")
+                return Result.success()
+            } catch (e: java.io.IOException) {
+                g.engine.log("PREVIEW", "Sin conexión con el PC: ${e.message}")
+                return Result.retry()
+            } catch (e: Exception) {
+                g.engine.log("PREVIEW", "${item.displayName}: ${e.message}")
+            }
+        }
+        g.engine.log("PREVIEW", "$made vídeos reducidos creados")
+        return Result.success()
     }
 }

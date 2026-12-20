@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0 — 2026-12-20 (App Android)
+- **Copia ligera en vídeo**: al archivar un vídeo se guarda en el móvil una versión reducida (MP4 H.264/AAC por hardware; 480p por defecto, o 360p o 720p, o solo fotograma). El original sigue en el PC y se recupera con «Descargar original»
+- Los vídeos ya liberados pueden tener también su versión reducida: Ajustes → Copia ligera → «Crear vídeos reducidos de los ya liberados». Se descarga cada original verificado del PC, se reduce y se borra la descarga
+- En Google Fotos y la galería del sistema, los vídeos liberados aparecen como **vídeo** (`Pictures/ExtraLife/<álbum>/<nombre>.mp4`), no como fotograma
+- Visor de vídeos con las mismas opciones que las fotos:
+  - reproducir la versión reducida sin conexión;
+  - conmutar Original / Reducida (si cambias mientras se reproduce, sigue con la versión elegida);
+  - información: duración, tamaño y resolución del vídeo reducido y % del original;
+  - compartir la versión que se está viendo;
+  - copia en el PC y descargar el original
+- **Editor de vídeo**: recortar inicio y final, girar 90°, quitar el sonido y bajar la resolución (1080p, 720p, 480p). Guarda una copia «_editado.mp4» junto al original
+- Copias ligeras de fotos con el tamaño configurado de verdad (1024 px por defecto), decodificadas desde el original. Antes se usaba la miniatura del sistema (~512 px)
+- Base de datos v3 (columna `previewPath`)
+
 ## 0.7.7 — 2026-12-20 (App Android)
 - **Migración 13× más rápida** (0,3 → 4 archivos/s; 27 → 416 MB/min por cable):
   - las consultas en vivo ya no bloquean las escrituras de la subida;

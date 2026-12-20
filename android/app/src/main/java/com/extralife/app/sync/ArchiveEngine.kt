@@ -216,9 +216,21 @@ class ArchiveEngine(
     private suspend fun markVerified(item: MediaItem, assetId: Long) {
         val s = settings.current()
         val thumb = io.makeThumbnail(item, s.thumbSize, s.thumbQuality)
+        // Vídeos: además del fotograma, una copia en vídeo de calidad reducida para verlo sin el original.
+        val preview = if (item.mediaType == "video" && s.videoPreviewShortSide > 0 && item.uri != null) {
+            try {
+                io.makeVideoPreview(item, android.net.Uri.parse(item.uri), s.videoPreviewShortSide)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("PREVIEW", "No se pudo crear el vídeo reducido de ${item.displayName}: ${e.message}")
+                null
+            }
+        } else null
         dao.update(
             dao.get(item.id)!!.copy(
                 state = ItemState.VERIFIED, remoteAssetId = assetId, thumbPath = thumb, uploadId = null,
+                previewPath = preview ?: dao.get(item.id)?.previewPath,
                 bytesSent = item.size, archivedAt = System.currentTimeMillis(), lastError = null,
             )
         )

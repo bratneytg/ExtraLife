@@ -62,6 +62,21 @@ class GalleryMirror(
 
     private val mutex = Mutex()
     private val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    private val videos = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    // Fotos y vídeos a la vez (las copias de vídeo son MP4 en la colección de vídeo)
+    private val files = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+
+    private fun hasPreview(item: MediaItem) = item.mediaType == "video" && item.previewPath?.let { File(it).isFile } == true
+
+    /** Nombre de la copia: el vídeo reducido conserva la extensión .mp4; sin él, un fotograma «_video.jpg». */
+    private fun copyName(item: MediaItem): String {
+        val base = item.displayName.substringBeforeLast('.')
+        return when {
+            hasPreview(item) -> "$base.mp4"
+            item.mediaType == "video" -> "${base}_video.jpg"
+            else -> "$base.jpg"
+        }
+    }
 
     suspend fun sync(): Result = mutex.withLock {
         withContext(Dispatchers.IO) {
@@ -80,7 +95,7 @@ class GalleryMirror(
             var removed = 0
 
             fun wants(item: MediaItem) = enabled && item.uri == null && item.state in MIRRORED_STATES &&
-                item.thumbPath?.let { File(it).isFile } == true
+                (item.thumbPath?.let { File(it).isFile } == true || hasPreview(item))
 
             // 1) Quitar copias que ya no hacen falta (el original volvió, se desactivó el ajuste…)
             //    y olvidar las que el usuario borró desde otra galería.
@@ -100,7 +115,9 @@ class GalleryMirror(
                     } else {
                         dao.setGalleryCopy(item.id, null)
                     }
-                    !wants(item) -> {
+                    // Ya no hace falta, o cambió de tipo (p. ej. un vídeo que ahora tiene vídeo reducido y antes solo
+                    // tenía fotograma): se quita y, si procede, se vuelve a crear en el paso 3.
+                    !wants(item) || !copy.name.equals(copyName(item), ignoreCase = true) -> {
                         if (delete(copyId)) removed++
                         dao.setGalleryCopy(item.id, null)
                     }
@@ -122,8 +139,7 @@ class GalleryMirror(
                 for (item in items) {
                     if (!wants(item) || current.containsKey(item.id) || item.id in blocked) continue
                     val rel = ROOT + album(item) + "/"
-                    val name = item.displayName.substringBeforeLast('.') +
-                        (if (item.mediaType == "video") "_video" else "") + ".jpg"
+                    val name = copyName(item)
                     if ((rel + name).lowercase() in foreignNames) continue
                     val id = runCatching { insert(item, rel, name) }
                         .onFailure { Log.w(TAG, "No se pudo publicar la copia de ${item.displayName}", it) }
@@ -144,7 +160,7 @@ class GalleryMirror(
             MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.OWNER_PACKAGE_NAME,
         )
         context.contentResolver.query(
-            images, projection, "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?", arrayOf("$ROOT%"), null
+            files, projection, "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?", arrayOf("$ROOT%"), null
         )?.use { c ->
             val iId = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
             val iPath = c.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
@@ -161,7 +177,32 @@ class GalleryMirror(
     }
 
     /** Escribe la copia con la fecha de captura en el EXIF, para que la galería la ordene donde le corresponde. */
-    private fun insert(item: MediaItem, relativePath: String, name: String): Long {
+    private fun insert(item: MediaItem, relativePath: String, name: String): Long =
+        if (hasPreview(item)) insertVideo(item, relativePath, name) else insertImage(item, relativePath, name)
+
+    /** Vídeo reducido: se publica tal cual (MP4) con la fecha de captura del original. */
+    private fun insertVideo(item: MediaItem, relativePath: String, name: String): Long {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+            put(MediaStore.MediaColumns.DATE_TAKEN, item.dateTaken)
+            put(MediaStore.Video.VideoColumns.DESCRIPTION, "Copia ligera de ExtraLife. El original está en el PC.")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(videos, values) ?: error("Android no permitió crear la copia de vídeo")
+        try {
+            resolver.openOutputStream(uri, "w")!!.use { out -> FileInputStream(File(item.previewPath!!)).use { it.copyTo(out, 1 shl 20) } }
+            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+        return ContentUris.parseId(uri)
+    }
+
+    private fun insertImage(item: MediaItem, relativePath: String, name: String): Long {
         val src = File(item.thumbPath!!)
         val tmp = File(context.cacheDir, "mirror_${item.id}.jpg")
         try {
@@ -223,7 +264,7 @@ class GalleryMirror(
 
     /** Solo funciona con copias propias; las ajenas necesitarían la confirmación del usuario y se dejan. */
     private fun delete(id: Long): Boolean = runCatching {
-        context.contentResolver.delete(ContentUris.withAppendedId(images, id), null, null) > 0
+        context.contentResolver.delete(ContentUris.withAppendedId(files, id), null, null) > 0
     }.getOrElse {
         Log.w(TAG, "No se pudo quitar la copia $id de la galería", it)
         false

@@ -43,6 +43,8 @@ data class AppSettings(
     // Copia ligera
     val thumbSize: Int = 1024,
     val thumbQuality: Int = 80,
+    // Copia ligera de los vídeos: lado corto en píxeles del MP4 reducido (0 = solo un fotograma)
+    val videoPreviewShortSide: Int = 480,
     /** Publica la copia ligera en Pictures/ExtraLife para que Google Fotos y la galería del sistema la muestren. */
     val showInSystemGallery: Boolean = true,
     // Borrado
@@ -88,6 +90,7 @@ class SettingsRepository(private val context: Context) {
         val autoUpload = booleanPreferencesKey("autoUpload")
         val thumbSize = intPreferencesKey("thumbSize")
         val thumbQuality = intPreferencesKey("thumbQuality")
+        val videoPreview = intPreferencesKey("videoPreviewShortSide")
         val systemGallery = booleanPreferencesKey("showInSystemGallery")
         val deleteMode = stringPreferencesKey("deleteMode")
         val connectionMode = stringPreferencesKey("connectionMode")
@@ -127,6 +130,7 @@ class SettingsRepository(private val context: Context) {
             p[K.autoUpload] = n.autoUpload
             p[K.thumbSize] = n.thumbSize
             p[K.thumbQuality] = n.thumbQuality
+            p[K.videoPreview] = n.videoPreviewShortSide
             p[K.systemGallery] = n.showInSystemGallery
             p[K.deleteMode] = n.deleteMode.name
             p[K.connectionMode] = n.connectionMode.name
@@ -165,6 +169,7 @@ class SettingsRepository(private val context: Context) {
             autoUpload = this[K.autoUpload] ?: d.autoUpload,
             thumbSize = this[K.thumbSize] ?: d.thumbSize,
             thumbQuality = this[K.thumbQuality] ?: d.thumbQuality,
+            videoPreviewShortSide = this[K.videoPreview] ?: d.videoPreviewShortSide,
             showInSystemGallery = this[K.systemGallery] ?: d.showInSystemGallery,
             deleteMode = enumOr(this[K.deleteMode], d.deleteMode),
             connectionMode = enumOr(this[K.connectionMode], d.connectionMode),
