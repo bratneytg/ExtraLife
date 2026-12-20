@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — 2026-12-20
+### PC
+- **Espacio de las copias de seguridad** en Inicio: cuánto ocupan en disco el archivo principal (fotos, vídeos, manifiestos), la caché de miniaturas y la copia secundaria, con barra por tipo sobre el disco y botón «Recalcular». Se calcula en segundo plano (cada 15 min, al abrir el panel si tiene más de 10 min y al terminar una copia secundaria). En «Integridad y copia» se ve lo que ocupa la copia secundaria y el espacio de su disco, con aviso si está en el mismo disco que el archivo.
+- API: `GET /admin/api/storage` y `POST /admin/api/storage/refresh`; `/admin/api/status` incluye `storage`.
+### App Android
+- **Copias ligeras en la galería del teléfono**: las fotos liberadas (y las que solo están en el PC) aparecen en Google Fotos y la galería del sistema, en `Pictures/ExtraLife/<álbum>/`, con su fecha de captura en el EXIF. Al restaurar el original la copia se quita sola; si el usuario la borra desde otra galería no se vuelve a crear. Ajuste en Copia ligera → «Mostrar en la galería del teléfono» (activado por defecto).
+- ExtraLife ignora esa carpeta al escanear, para no archivar sus propias copias.
+- Base de datos v2 (columna `galleryCopyId`, con migración).
+
 ## 0.5.1 — 2026-12-20
 - «Descargar original» (visor) ya no lo deja en la caché privada de la app: lo devuelve a la galería en su carpeta original, con su nombre y fechas, y aparece en todas las galerías del móvil
 - Con «Acceso a todos los archivos» (opcional, Ajustes → Liberar y restaurar) cada foto vuelve a su carpeta exacta, también WhatsApp o Descargas, conservando la fecha de modificación; sin él, esas carpetas van a Pictures/<álbum> y se avisa

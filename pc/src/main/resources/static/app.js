@@ -60,6 +60,7 @@ const views = {
           <div class="kpi">${bytes(s.archiveBytes)}</div>
           <div class="muted">${s.archiveCount.toLocaleString(I18N.lang)} ${t('archivos')}</div>
         </div>
+        ${backupUsageCard(s.storage, s)}
         <div class="card"><h3>${t('Estado')}</h3>
           <div class="kpi">${s.receivingPaused ? t('En pausa') : t('Recibiendo')}</div>
           <div class="muted">${s.activeUploads} subidas en curso</div>
@@ -91,6 +92,7 @@ const views = {
       route();
     });
     renderActivity(document.getElementById('act'), 8);
+    bindUsageRefresh();
     every(10000, () => { if (location.hash === '' || location.hash === '#/') route(true); });
   },
 
@@ -175,6 +177,7 @@ const views = {
         <div class="setting"><div>Carpeta de destino<div class="muted">p. ej. E:\\ExtraLife-Copia</div></div><input type="text" id="bkTarget" value="${esc(set['backup.target'])}"></div>
         <div class="setting"><div>Copia automática diaria</div><label class="switch"><input type="checkbox" id="bkOn" ${set['backup.enabled'] === 'true' ? 'checked' : ''}><span></span></label></div>
         <div class="setting"><div>Hora de la copia</div><input type="number" min="0" max="23" id="bkHour" value="${esc(set['backup.hour'])}"></div>
+        ${st.storage && st.storage.backup ? `<div>${t('Ocupa ahora')}: <b>${bytes(st.storage.backup.bytes)}</b> (${st.storage.backup.files.toLocaleString(I18N.lang)} ${t('archivos')})${st.storage.backup.diskTotal ? ` · ${t('Destino')}: ${bytes(st.storage.backup.diskFree)} ${t('libres de')} ${bytes(st.storage.backup.diskTotal)}` : ''}${st.storage.backupSameDisk ? ' <span class="badge warn">' + t('Está en el mismo disco que el archivo: no protege si falla el disco') + '</span>' : ''}</div>` : ''}
         <div>${b.running ? `Copiando ${b.filesCopied} / ${b.filesToCopy} (${bytes(b.bytesCopied)} de ${bytes(b.bytesToCopy)})` : b.error ? `<span class="badge danger">${esc(b.error)}</span>` : b.finishedAt ? `Última copia: ${date(b.finishedAt)} — ${b.filesCopied} archivos` : ''}</div>
         <div class="actions"><button id="bkSave">${t('Guardar')}</button><button class="primary" id="bkRun">${t('Copiar ahora')}</button></div>
       </div>`;
@@ -328,6 +331,50 @@ const views = {
 
 function val(id) { return document.getElementById(id).value.trim(); }
 function chk(id) { return document.getElementById(id).checked; }
+
+// Indicador de cuánto ocupan las copias (archivo principal, miniaturas y copia secundaria).
+function pct(part, total) { return total > 0 ? Math.max(0, Math.min(100, part * 100 / total)) : 0; }
+function usageBar(segs, total) {
+  return `<div class="bar stacked" role="img" aria-label="${esc(segs.map(x => x.label + ': ' + bytes(x.bytes)).join(', '))}">
+      ${segs.filter(x => x.bytes > 0).map(x => `<span class="${x.cls}" style="width:${pct(x.bytes, total).toFixed(2)}%" title="${esc(x.label)}: ${bytes(x.bytes)}"></span>`).join('')}</div>
+    <div class="legend">${segs.map(x => `<span><i class="${x.cls}"></i>${esc(x.label)} · ${bytes(x.bytes)}</span>`).join('')}</div>`;
+}
+function backupUsageCard(u, s) {
+  if (!u || !u.archive) {
+    return `<div class="card wide"><h3>${t('Espacio de las copias de seguridad')}</h3>
+      <div class="muted">${u && u.error ? esc(u.error) : t('Calculando…')}</div></div>`;
+  }
+  const a = u.archive, b = u.backup;
+  const diskTotal = a.diskTotal || s.diskTotal;
+  const extra = u.metadataBytes + u.tempBytes + u.thumbCacheBytes;
+  const ours = a.bytes + u.thumbCacheBytes + (u.backupSameDisk && b ? b.bytes : 0);
+  const otherUsed = Math.max(0, diskTotal - a.diskFree - ours);
+  const segs = [
+    { cls: 'seg-photo', label: t('Fotos'), bytes: u.photoBytes },
+    { cls: 'seg-video', label: t('Vídeos'), bytes: u.videoBytes },
+    { cls: 'seg-meta', label: t('Manifiestos y miniaturas'), bytes: extra },
+  ];
+  if (u.backupSameDisk && b) segs.push({ cls: 'seg-backup', label: t('Copia secundaria'), bytes: b.bytes });
+  segs.push({ cls: 'seg-other', label: t('Otros archivos del disco'), bytes: otherUsed });
+  const share = pct(ours, diskTotal);
+  return `<div class="card wide"><div class="row" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">
+      <h3 style="margin:0">${t('Espacio de las copias de seguridad')}</h3>
+      <span class="muted" style="font-size:12px">${u.computing ? t('Calculando…') : t('Calculado') + ' ' + date(u.computedAt)}
+        <button id="usageRefresh" style="margin-left:8px;min-height:26px;padding:2px 10px" ${u.computing ? 'disabled' : ''}>${t('Recalcular')}</button></span></div>
+    <div class="kpi">${bytes(u.totalBytes)}</div>
+    <div class="muted">${t('ocupan en total las copias de ExtraLife')} · ${share.toLocaleString(I18N.lang, { maximumFractionDigits: 1 })} % ${t('del disco del archivo')} (${esc(a.diskName || '')})</div>
+    ${usageBar(segs, diskTotal)}
+    <div class="usage-rows">
+      <span>🗂️</span><span>${t('Archivo principal')}<div class="muted" style="font-size:12px">${esc(a.path)} · ${a.files.toLocaleString(I18N.lang)} ${t('archivos')}</div></span><b class="num">${bytes(a.bytes)}</b>
+      <span>🖼️</span><span>${t('Miniaturas del PC (caché)')}<div class="muted" style="font-size:12px">${t('Se pueden regenerar; no son copias')}</div></span><b class="num">${bytes(u.thumbCacheBytes)}</b>
+      <span>💽</span><span>${t('Copia secundaria')}<div class="muted" style="font-size:12px">${b ? (b.exists ? esc(b.path) + ' · ' + b.files.toLocaleString(I18N.lang) + ' ' + t('archivos') + (b.diskTotal ? ' · ' + bytes(b.diskFree) + ' ' + t('libres de') + ' ' + bytes(b.diskTotal) : '') : esc(b.path) + ' · ' + t('no disponible (¿disco desconectado?)')) : `<a href="#/integridad">${t('Sin configurar')}</a>`}</div></span><b class="num">${b ? bytes(b.bytes) : '—'}</b>
+    </div>
+    ${u.error ? `<p class="badge danger">${esc(u.error)}</p>` : ''}</div>`;
+}
+function bindUsageRefresh() {
+  const btn = document.getElementById('usageRefresh');
+  if (btn) btn.onclick = () => guard(async () => { await api('/storage/refresh', { method: 'POST' }); toast(t('Calculando…')); setTimeout(() => route(true), 1500); });
+}
 
 function deviceCard(d) {
   return `<div class="card row" style="margin-bottom:8px"><div>

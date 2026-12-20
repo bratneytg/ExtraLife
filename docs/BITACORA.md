@@ -1,5 +1,19 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Espacio de las copias y copias ligeras en la galería del sistema (0.6.0)
+### Petición
+1. Un indicador de cuánto espacio ocupan las copias de seguridad en la app de Windows.
+2. Que la galería normal del teléfono muestre las miniaturas (copias ligeras) que están en el móvil.
+
+### Hecho
+- PC: `StorageUsageService` recorre el directorio raíz (separando fotos, vídeos, manifiestos `.extralife/` y temporales), la caché `thumbs` del directorio de datos y el destino de la copia secundaria, con el espacio de cada disco. Resultado en caché, calculado en segundo plano. Tarjeta nueva en Inicio y línea en «Integridad y copia».
+- Android: `GalleryMirror` publica en MediaStore (`Pictures/ExtraLife/<álbum>/<nombre>.jpg`, vídeos como `<nombre>_video.jpg`) la copia ligera de los elementos FREED, REMOTE_ONLY y RESTORING, con DATE_TAKEN y EXIF DateTimeOriginal/OffsetTime. Guarda el `_ID` en `media_item.galleryCopyId` (-1 = la borró el usuario, no recrear). Se sincroniza sola (Flow de Room + ajuste, con debounce de 3 s). Solo borra copias propias (OWNER_PACKAGE_NAME). `MediaScanner` ignora `Pictures/ExtraLife/`.
+
+### Verificado / pendiente
+- Panel: sintaxis JS comprobada y renderizado revisado en navegador con datos simulados.
+- ⚠️ **Sin compilar**: esta sesión no tenía acceso a Maven/Gradle ni al SDK de Android. Falta `pc\gradlew.bat build` y `android\gradlew.bat assembleDebug`, e instalar en el Pixel para probar: liberar una foto → aparece en Google Fotos en su fecha; restaurarla → la copia desaparece.
+- Si Google Fotos tiene activada la copia de seguridad, subirá también las copias ligeras (se avisa en el ajuste).
+
 ## 2026-12-20 — El original descargado vuelve a su carpeta (0.5.1)
 ### Petición
 Al descargar la versión original de una foto, no aparece en otras galerías del teléfono. Al recuperarla debe ir al directorio donde estaba.

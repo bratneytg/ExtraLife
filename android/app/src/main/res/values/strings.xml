@@ -332,4 +332,6 @@
     <string name="set_restore_folder_off">Sin «Acceso a todos los archivos», las fotos de carpetas como WhatsApp o Descargas se restauran en Pictures/&lt;álbum&gt;. Las de Cámara (DCIM) y Pictures vuelven siempre a su carpeta.</string>
     <string name="set_restore_folder_grant">Permitir acceso a todos los archivos</string>
     <string name="set_free_restore">Liberar y restaurar</string>
+    <string name="set_system_gallery">Mostrar en la galería del teléfono</string>
+    <string name="set_system_gallery_desc">Las fotos liberadas también aparecen en Google Fotos y en la galería del sistema, con su fecha original, en el álbum Pictures/ExtraLife. Son las copias ligeras: el original sigue en el PC. Si restauras una foto, su copia se quita sola. Ojo: si Google Fotos tiene activada la copia de seguridad, también las subirá.</string>
 </resources>

@@ -17,6 +17,7 @@ import com.extralife.server.recovery.IndexRebuildService;
 import com.extralife.server.settings.SettingsService;
 import com.extralife.server.storage.ArchiveStorage;
 import com.extralife.server.storage.DiskSpaceService;
+import com.extralife.server.storage.StorageUsageService;
 import com.extralife.server.system.AutostartService;
 import com.extralife.server.system.LogExportService;
 import com.extralife.server.upload.UploadService;
@@ -68,13 +69,14 @@ public class AdminController {
     private final LogExportService logs;
     private final UploadService uploads;
     private final ExtraLifeProperties props;
+    private final StorageUsageService usage;
 
     public AdminController(SettingsService settings, DeviceService devices, AssetRepository assets,
                            ArchiveStorage storage, DiskSpaceService space, PairingService pairing,
                            ActivityService activity, IntegrityService integrity, SecondaryBackupService backup,
                            IndexRebuildService rebuild, TailscaleService tailscale, NetworkService network,
                            AutostartService autostart, LogExportService logs, UploadService uploads,
-                           ExtraLifeProperties props) {
+                           ExtraLifeProperties props, StorageUsageService usage) {
         this.settings = settings;
         this.devices = devices;
         this.assets = assets;
@@ -91,6 +93,7 @@ public class AdminController {
         this.logs = logs;
         this.uploads = uploads;
         this.props = props;
+        this.usage = usage;
     }
 
     public record DeviceView(String id, String name, String model, String folderName, String createdAt,
@@ -121,7 +124,20 @@ public class AdminController {
         m.put("backup", backup.status());
         m.put("integrityLastRun", settings.get(SettingsService.INTEGRITY_LAST_RUN));
         m.put("backupLastRun", settings.get(SettingsService.BACKUP_LAST_RUN));
+        m.put("storage", usage.current(usage::refreshAsync));
         return m;
+    }
+
+    /** Espacio que ocupan las copias (archivo principal, miniaturas y copia secundaria). */
+    @GetMapping("/storage")
+    public StorageUsageService.Usage storageUsage() {
+        return usage.current(usage::refreshAsync);
+    }
+
+    @PostMapping("/storage/refresh")
+    public Map<String, Object> refreshStorageUsage() {
+        usage.refreshAsync();
+        return Map.of("started", true);
     }
 
     @GetMapping("/devices")

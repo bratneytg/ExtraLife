@@ -15,6 +15,9 @@ import com.extralife.app.sync.WorkScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -27,6 +30,7 @@ class AppGraph(app: Application) {
     val api = ApiClient({ pairing.load() }, { settings.current().let { it.connectionMode to it.customUrl } })
     val io = MediaIo(app)
     val scanner = MediaScanner(app, db.media())
+    val mirror = com.extralife.app.media.GalleryMirror(app, db.media(), settings)
     val engine = ArchiveEngine(db.media(), db.activity(), api, io, settings)
     val restorer = Restorer(app, api, db.media(), db.activity(), io)
     val editIo = com.extralife.app.edit.EditIo(app, io, restorer)
@@ -51,6 +55,7 @@ class ExtraLifeApp : Application(), Configuration.Provider, coil.ImageLoaderFact
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setMinimumLoggingLevel(android.util.Log.INFO).build()
 
+    @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
@@ -64,5 +69,18 @@ class ExtraLifeApp : Application(), Configuration.Provider, coil.ImageLoaderFact
                 .collect { (_, s) -> WorkScheduler.apply(this@ExtraLifeApp, s) }
         }
         graph.scope.launch { graph.db.activity().prune(System.currentTimeMillis() - 90L * 86_400_000) }
+        // Copias ligeras en la galería del sistema: se ajustan solas cuando cambia el estado de algún elemento.
+        graph.scope.launch {
+            combine(
+                graph.db.media().observeMirrorKeys(),
+                graph.settings.flow.map { it.showInSystemGallery }.distinctUntilChanged(),
+            ) { keys, enabled -> keys to enabled }
+                .distinctUntilChanged()
+                .debounce(3_000)
+                .collect {
+                    runCatching { graph.mirror.sync() }
+                        .onFailure { e -> CrashLog.nonFatal(this@ExtraLifeApp, "copias en la galería del sistema", e) }
+                }
+        }
     }
 }

@@ -43,6 +43,8 @@ data class AppSettings(
     // Copia ligera
     val thumbSize: Int = 1024,
     val thumbQuality: Int = 80,
+    /** Publica la copia ligera en Pictures/ExtraLife para que Google Fotos y la galería del sistema la muestren. */
+    val showInSystemGallery: Boolean = true,
     // Borrado
     val deleteMode: DeleteMode = DeleteMode.TRASH,
     // Red
@@ -84,6 +86,7 @@ class SettingsRepository(private val context: Context) {
         val autoUpload = booleanPreferencesKey("autoUpload")
         val thumbSize = intPreferencesKey("thumbSize")
         val thumbQuality = intPreferencesKey("thumbQuality")
+        val systemGallery = booleanPreferencesKey("showInSystemGallery")
         val deleteMode = stringPreferencesKey("deleteMode")
         val connectionMode = stringPreferencesKey("connectionMode")
         val customUrl = stringPreferencesKey("customUrl")
@@ -121,6 +124,7 @@ class SettingsRepository(private val context: Context) {
             p[K.autoUpload] = n.autoUpload
             p[K.thumbSize] = n.thumbSize
             p[K.thumbQuality] = n.thumbQuality
+            p[K.systemGallery] = n.showInSystemGallery
             p[K.deleteMode] = n.deleteMode.name
             p[K.connectionMode] = n.connectionMode.name
             p[K.customUrl] = n.customUrl
@@ -157,6 +161,7 @@ class SettingsRepository(private val context: Context) {
             autoUpload = this[K.autoUpload] ?: d.autoUpload,
             thumbSize = this[K.thumbSize] ?: d.thumbSize,
             thumbQuality = this[K.thumbQuality] ?: d.thumbQuality,
+            showInSystemGallery = this[K.systemGallery] ?: d.showInSystemGallery,
             deleteMode = enumOr(this[K.deleteMode], d.deleteMode),
             connectionMode = enumOr(this[K.connectionMode], d.connectionMode),
             customUrl = this[K.customUrl] ?: d.customUrl,

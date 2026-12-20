@@ -43,7 +43,7 @@ class MediaScanner(private val context: Context, private val dao: MediaDao) {
                         sha256 = if (contentChanged) null else old.sha256,
                         shaForModified = if (contentChanged) null else old.shaForModified,
                         remoteAssetId = if (contentChanged) null else old.remoteAssetId,
-                        thumbPath = old.thumbPath, archivedAt = old.archivedAt,
+                        thumbPath = old.thumbPath, archivedAt = old.archivedAt, galleryCopyId = old.galleryCopyId,
                     )
                 )
                 changed++
@@ -109,6 +109,8 @@ class MediaScanner(private val context: Context, private val dao: MediaDao) {
             val iOr = c.getColumnIndexOrThrow(MediaStore.MediaColumns.ORIENTATION)
             val iFav = c.getColumnIndexOrThrow(MediaStore.MediaColumns.IS_FAVORITE)
             while (c.moveToNext()) {
+                // Las copias ligeras que ExtraLife publica para la galería del sistema no son fotos del usuario.
+                if (GalleryMirror.isMirrorPath(c.getString(iPath))) continue
                 val id = c.getLong(iId)
                 val modified = c.getLong(iMod)
                 val added = c.getLong(iAdded)

@@ -19,7 +19,16 @@ window.I18N = {
       'Reconstruir índice': 'Rebuild index', 'Activar Funnel': 'Enable Funnel', 'Desactivar Funnel': 'Disable Funnel',
       'Guardado': 'Saved', 'Carpetas': 'Folders', 'Todos': 'All', 'Cargar más': 'Load more',
       'Cable USB': 'USB cable', 'Conectado': 'Connected', 'Almacenamiento': 'Storage',
-      'General': 'General', 'Transferencias': 'Transfers', 'Integridad': 'Integrity', 'Sistema': 'System'
+      'General': 'General', 'Transferencias': 'Transfers', 'Integridad': 'Integrity', 'Sistema': 'System',
+      'Espacio de las copias de seguridad': 'Backup storage used', 'Calculando…': 'Calculating…', 'Calculado': 'Calculated',
+      'Recalcular': 'Recalculate', 'ocupan en total las copias de ExtraLife': 'used in total by ExtraLife backups',
+      'del disco del archivo': 'of the archive disk', 'Fotos': 'Photos', 'Vídeos': 'Videos',
+      'Manifiestos y miniaturas': 'Manifests & thumbnails', 'Copia secundaria': 'Secondary backup',
+      'Otros archivos del disco': 'Other files on disk', 'Archivo principal': 'Main archive',
+      'Miniaturas del PC (caché)': 'PC thumbnails (cache)', 'Se pueden regenerar; no son copias': 'Can be regenerated; not backups',
+      'Sin configurar': 'Not set up', 'no disponible (¿disco desconectado?)': 'unavailable (disk disconnected?)',
+      'Ocupa ahora': 'Currently uses', 'Destino': 'Target',
+      'Está en el mismo disco que el archivo: no protege si falla el disco': 'Same disk as the archive: no protection if the disk fails'
     }
   }
 };

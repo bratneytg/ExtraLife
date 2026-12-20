@@ -94,4 +94,6 @@
     <string name="crash_title">The app closed because of an error</string>
     <string name="crash_body">Tap Share and send this report so it can be fixed.</string>
     <string name="crash_close">Close</string>
+    <string name="set_system_gallery">Show in the phone gallery</string>
+    <string name="set_system_gallery_desc">Freed photos also appear in Google Photos and the system gallery, with their original date, in the Pictures/ExtraLife album. These are the light copies: the original stays on the PC. Restoring a photo removes its copy automatically. Note: if Google Photos backup is on, it will upload them too.</string>
 </resources>

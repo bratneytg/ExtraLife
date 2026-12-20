@@ -258,6 +258,8 @@ fun SettingsScreen(vm: MainViewModel, onPair: () -> Unit, onActivity: () -> Unit
                 Text(stringResource(R.string.set_thumb_quality, s.thumbQuality), Modifier.padding(start = 16.dp, top = 8.dp))
                 Slider(s.thumbQuality.toFloat(), { v -> vm.updateSettings { it.copy(thumbQuality = v.toInt()) } }, valueRange = 40f..95f,
                     modifier = Modifier.padding(horizontal = 16.dp))
+                SwitchRow(stringResource(R.string.set_system_gallery), stringResource(R.string.set_system_gallery_desc),
+                    s.showInSystemGallery) { v -> vm.updateSettings { it.copy(showInSystemGallery = v) } }
             }
 
             // ---- Liberar espacio ----

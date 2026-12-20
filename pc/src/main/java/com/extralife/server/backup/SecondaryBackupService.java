@@ -4,6 +4,7 @@ import com.extralife.server.activity.ActivityService;
 import com.extralife.server.settings.SettingsService;
 import com.extralife.server.storage.ArchiveStorage;
 import com.extralife.server.storage.DiskSpaceService;
+import com.extralife.server.storage.StorageUsageService;
 import com.extralife.server.upload.UploadService;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -35,15 +36,17 @@ public class SecondaryBackupService {
     private final ArchiveStorage storage;
     private final DiskSpaceService space;
     private final ActivityService activity;
+    private final StorageUsageService usage;
     private final AtomicBoolean running = new AtomicBoolean();
     private volatile Status status = new Status(false, null, 0, 0, 0, 0, null, null, null);
 
     public SecondaryBackupService(SettingsService settings, ArchiveStorage storage, DiskSpaceService space,
-                                  ActivityService activity) {
+                                  ActivityService activity, StorageUsageService usage) {
         this.settings = settings;
         this.storage = storage;
         this.space = space;
         this.activity = activity;
+        this.usage = usage;
     }
 
     public Status status() {
@@ -125,6 +128,7 @@ public class SecondaryBackupService {
         } finally {
             running.set(false);
         }
+        usage.refresh(); // la copia ha cambiado lo que ocupa
         return status;
     }
 }

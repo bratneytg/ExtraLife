@@ -146,3 +146,18 @@ details.group > summary:hover { background: var(--hover); border-radius: var(--r
 details.group .gt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 details.group .gt .muted { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 details.group .gbody { padding: 4px 18px 18px; border-top: 1px solid var(--card-border); padding-top: 14px; }
+
+/* Indicador de espacio de las copias */
+.bar.stacked { display: flex; height: 10px; border-radius: 5px; }
+.bar.stacked > span { flex: none; }
+.seg-photo { background: var(--accent); }
+.bar.stacked > span.seg-photo { background: var(--accent); }
+.seg-video, .bar.stacked > span.seg-video { background: #8764b8; }
+.seg-meta, .bar.stacked > span.seg-meta { background: #c19c00; }
+.seg-backup, .bar.stacked > span.seg-backup { background: var(--ok); }
+.seg-other, .bar.stacked > span.seg-other { background: var(--muted); opacity: .45; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.card.wide { grid-column: 1 / -1; }
+.usage-rows { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 14px; margin-top: 12px; align-items: center; }
+.usage-rows .num { text-align: right; font-variant-numeric: tabular-nums; }

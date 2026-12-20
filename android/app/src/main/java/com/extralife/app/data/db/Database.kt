@@ -14,6 +14,8 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -57,6 +59,8 @@ data class MediaItem(
     val thumbPath: String? = null,
     val archivedAt: Long? = null,
     val lastError: String? = null,
+    /** _ID en MediaStore de la copia ligera publicada en Pictures/ExtraLife para la galería del sistema. */
+    val galleryCopyId: Long? = null,
 )
 
 @Entity(tableName = "activity_entry")
@@ -66,6 +70,9 @@ data class ActivityEntry(
     val type: String,
     val message: String,
 )
+
+/** Lo que decide si un elemento necesita copia en la galería del sistema (sin galleryCopyId, para no reaccionar a sí misma). */
+data class MirrorKey(val id: Long, val state: ItemState, val uri: String?, val thumbPath: String?)
 
 data class FolderCount(val relativePath: String, val count: Int, val bytes: Long)
 data class StateSummary(val state: ItemState, val count: Int, val bytes: Long)
@@ -136,6 +143,12 @@ interface MediaDao {
     @Query("UPDATE media_item SET state = 'RESTORING', lastError = NULL WHERE id IN (:ids) AND state IN ('FREED','REMOTE_ONLY')")
     suspend fun queueRestore(ids: List<Long>)
 
+    @Query("SELECT id, state, uri, thumbPath FROM media_item")
+    fun observeMirrorKeys(): Flow<List<MirrorKey>>
+
+    @Query("UPDATE media_item SET galleryCopyId = :copyId WHERE id = :id")
+    suspend fun setGalleryCopy(id: Long, copyId: Long?)
+
     @Query("DELETE FROM media_item WHERE id IN (:ids)")
     suspend fun delete(ids: List<Long>)
 }
@@ -160,14 +173,21 @@ class Converters {
     fun toState(s: String): ItemState = ItemState.valueOf(s)
 }
 
-@Database(entities = [MediaItem::class, ActivityEntry::class], version = 1, exportSchema = true)
+@Database(entities = [MediaItem::class, ActivityEntry::class], version = 2, exportSchema = true)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun media(): MediaDao
     abstract fun activity(): ActivityDao
 
     companion object {
+        /** 0.6.0: copia ligera visible en la galería del sistema. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE media_item ADD COLUMN galleryCopyId INTEGER")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "extralife.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "extralife.db").addMigrations(MIGRATION_1_2).build()
     }
 }

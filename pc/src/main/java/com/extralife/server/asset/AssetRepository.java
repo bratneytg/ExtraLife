@@ -116,6 +116,14 @@ public class AssetRepository {
         return v == null ? 0 : v;
     }
 
+    /** Bytes archivados por tipo («photo», «video»…), según el índice. */
+    public java.util.Map<String, Long> bytesByMediaType() {
+        java.util.Map<String, Long> m = new java.util.LinkedHashMap<>();
+        jdbc.query("SELECT COALESCE(media_type,'') t, COALESCE(SUM(size),0) b FROM asset GROUP BY media_type",
+                rs -> { m.merge(rs.getString(1), rs.getLong(2), Long::sum); });
+        return m;
+    }
+
     public long count() {
         Long v = jdbc.queryForObject("SELECT COUNT(*) FROM asset", Long.class);
         return v == null ? 0 : v;
