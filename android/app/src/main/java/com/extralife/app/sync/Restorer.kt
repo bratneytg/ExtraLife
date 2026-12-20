@@ -155,7 +155,18 @@ class Restorer(
         return false
     }
 
-    private fun insertIntoGallery(file: File, item: MediaItem): RestoreResult {
+    /** «Acceso a todos los archivos»: permite devolver cada foto exactamente a su carpeta (WhatsApp, Download…). */
+    fun hasAllFilesAccess(): Boolean = Environment.isExternalStorageManager()
+
+    /** ¿Esta carpeta necesita «Acceso a todos los archivos» para restaurarse tal cual? */
+    fun needsAllFilesAccess(item: MediaItem): Boolean =
+        !hasAllFilesAccess() && writableRelativePath(item.relativePath, item.mediaType == "video", item.bucket).second
+
+    private suspend fun insertIntoGallery(file: File, item: MediaItem): RestoreResult {
+        if (hasAllFilesAccess()) {
+            runCatching { return writeToOriginalFolder(file, item) }
+                .onFailure { android.util.Log.w("ExtraLife", "Escritura directa fallida, se usa MediaStore", it) }
+        }
         val isVideo = item.mediaType == "video"
         val (relPath, changed) = writableRelativePath(item.relativePath, isVideo, item.bucket)
         val collection = if (isVideo) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -178,6 +189,41 @@ class Restorer(
         }
         tryRestoreModifiedTime(uri, item.dateModified)
         return RestoreResult(uri, relPath, changed)
+    }
+
+    /**
+     * Con «Acceso a todos los archivos»: copia el original a su ruta exacta (p. ej.
+     * Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/), con su fecha de modificación, y lo indexa en
+     * MediaStore para que lo vean todas las galerías. Si ya existe un archivo distinto con ese nombre, no lo pisa.
+     */
+    private suspend fun writeToOriginalFolder(file: File, item: MediaItem): RestoreResult {
+        val rel = item.relativePath.trimStart('/').let { if (it.isEmpty() || it.endsWith("/")) it else "$it/" }
+        require(!rel.startsWith("Android/data/") && !rel.startsWith("Android/obb/")) { "Carpeta privada de otra app" }
+        val dir = File(Environment.getExternalStorageDirectory(), rel)
+        if (!dir.exists() && !dir.mkdirs()) throw IOException("No se pudo crear la carpeta $rel")
+        var target = File(dir, item.displayName)
+        if (target.exists() && !(target.length() == item.size && sha256(target) == item.sha256)) {
+            val base = item.displayName.substringBeforeLast('.')
+            val ext = item.displayName.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+            var n = 1
+            while (target.exists()) target = File(dir, "$base ($n)$ext").also { n++ }
+        }
+        if (!target.exists()) {
+            val tmp = File(dir, ".${target.name}.extralife")
+            try {
+                FileInputStream(file).use { input -> FileOutputStream(tmp).use { input.copyTo(it, 1 shl 20) } }
+                if (!tmp.renameTo(target)) throw IOException("No se pudo escribir ${target.name}")
+            } finally {
+                tmp.delete()
+            }
+        }
+        if (item.dateModified > 0) target.setLastModified(item.dateModified * 1000)
+        val uri = kotlinx.coroutines.suspendCancellableCoroutine<Uri?> { cont ->
+            MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), item.mimeType?.let { arrayOf(it) }) { _, u ->
+                if (cont.isActive) cont.resumeWith(Result.success(u))
+            }
+        } ?: throw IOException("Android no indexó ${target.name}")
+        return RestoreResult(uri, rel, folderChanged = false)
     }
 
     /** Intenta fijar la fecha de modificación original. Android puede ignorarlo (limitación documentada). */

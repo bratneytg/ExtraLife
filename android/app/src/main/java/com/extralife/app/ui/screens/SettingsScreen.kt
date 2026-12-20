@@ -261,7 +261,9 @@ fun SettingsScreen(vm: MainViewModel, onPair: () -> Unit, onActivity: () -> Unit
             }
 
             // ---- Liberar espacio ----
-            SettingsGroup("delete", open, ::toggle, Icons.Outlined.DeleteOutline, stringResource(R.string.set_delete),
+            var allFiles by remember { mutableStateOf(vm.hasAllFilesAccess()) }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { allFiles = vm.hasAllFilesAccess(); onPauseOrDispose { } }
+            SettingsGroup("delete", open, ::toggle, Icons.Outlined.DeleteOutline, stringResource(R.string.set_free_restore),
                 stringResource(if (s.deleteMode == DeleteMode.TRASH) R.string.delete_trash else R.string.delete_permanent)) {
                 FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(s.deleteMode == DeleteMode.TRASH, { vm.updateSettings { it.copy(deleteMode = DeleteMode.TRASH) } },
@@ -270,6 +272,16 @@ fun SettingsScreen(vm: MainViewModel, onPair: () -> Unit, onActivity: () -> Unit
                         label = { Text(stringResource(R.string.delete_permanent)) })
                 }
                 Hint(stringResource(if (s.deleteMode == DeleteMode.TRASH) R.string.free_trash_desc else R.string.free_delete_desc))
+                Text(stringResource(R.string.set_restore_folder), Modifier.padding(start = 16.dp, top = 12.dp))
+                Hint(stringResource(if (allFiles) R.string.set_restore_folder_on else R.string.set_restore_folder_off))
+                if (!allFiles) {
+                    OutlinedButton(onClick = {
+                        runCatching {
+                            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                android.net.Uri.parse("package:" + ctx.packageName)))
+                        }
+                    }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { Text(stringResource(R.string.set_restore_folder_grant)) }
+                }
             }
 
             // ---- Transferencias ----

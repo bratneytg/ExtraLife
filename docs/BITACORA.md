@@ -1,5 +1,23 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — El original descargado vuelve a su carpeta (0.5.1)
+### Petición
+Al descargar la versión original de una foto, no aparece en otras galerías del teléfono. Al recuperarla debe ir al directorio donde estaba.
+
+### Causa
+- «Descargar original» del visor guardaba el archivo en `cacheDir/originals` (privado de la app): solo lo veía ExtraLife.
+- La restauración sí usaba MediaStore, pero Android 11+ solo deja crear imágenes en DCIM/ y Pictures/ (y vídeos también en Movies/). Las rutas como `Android/media/com.whatsapp/…` o `Download/` acababan en `Pictures/<álbum>`.
+
+### Hecho
+- `downloadOriginal` ahora llama a `Restorer.restore`: descarga verificada por SHA-256, inserción en la galería y actualización del índice (estado VERIFIED, URI nueva). El visor usa esa URI para ver, reproducir y compartir.
+- Permiso opcional `MANAGE_EXTERNAL_STORAGE`. Con él, `writeToOriginalFolder` copia el archivo a su ruta exacta, sin pisar otro distinto con el mismo nombre, fija `lastModified` y lo indexa con `MediaScannerConnection`. Si falla, se usa MediaStore.
+- En el visor, si la carpeta lo necesita, un diálogo ofrece permitir el acceso o guardar en la carpeta alternativa. En Ajustes → «Liberar y restaurar» se ve el estado y hay un botón para concederlo.
+- Se quitó el botón duplicado «Restaurar» del visor: «Descargar original» ya restaura.
+- Al instalar la 0.5.1 por adb, la migración grande que estaba en marcha por cable (23 152 pendientes) se reanudó sola: 83 archivos en 30 s.
+
+### Pendiente de comprobar
+Con la migración en curso no se tocó la interfaz del móvil: falta probar en el móvil la descarga de un original liberado y el diálogo del permiso.
+
 ## 2026-12-20 — Cable USB, Ajustes desplegables y .exe de Windows (0.5.0)
 ### Petición
 Sin Wi-Fi en el móvil, la copia de la galería gastaría la tarifa de datos: opción para elegir entre cable y Tailscale. Un .exe funcional de la app de Windows, con muchas opciones navegables. Revisar las opciones de la app Android que no estaban implementadas y organizar los apartados en desplegables.

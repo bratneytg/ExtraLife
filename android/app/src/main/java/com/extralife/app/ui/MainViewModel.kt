@@ -226,10 +226,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- Original / restaurar ----------------
 
-    fun downloadOriginal(item: MediaItem, onReady: (java.io.File) -> Unit) = launchBusy("Descargando original…") {
-        val f = g.restorer.download(item.remoteAssetId!!, item.sha256!!, item.size)
-        onReady(f)
+    /**
+     * Descarga el original del PC y lo devuelve a la galería del móvil, en su carpeta original y con su nombre y
+     * fechas, así que aparece también en Google Fotos y en cualquier otra galería (no solo en ExtraLife).
+     */
+    fun downloadOriginal(item: MediaItem, onReady: (android.net.Uri) -> Unit = {}) = launchBusy("Descargando original…") {
+        val fresh = dao.get(item.id) ?: item
+        fresh.uri?.let { onReady(android.net.Uri.parse(it)); return@launchBusy }
+        val res = getApplication<Application>()
+        val r = g.restorer.restore(fresh)
+        onReady(r.uri)
+        _ui.update {
+            it.copy(message = if (r.folderChanged) res.getString(R.string.restored_other_folder, r.relativePath, fresh.relativePath)
+            else res.getString(R.string.restored_in_folder, r.relativePath))
+        }
     }
+
+    /** ¿Hace falta «Acceso a todos los archivos» para devolver este elemento a su carpeta exacta? */
+    fun needsAllFilesAccess(item: MediaItem) = g.restorer.needsAllFilesAccess(item)
+    fun hasAllFilesAccess() = g.restorer.hasAllFilesAccess()
+    /** Carpeta donde acabaría sin «Acceso a todos los archivos» (DCIM/Pictures/Movies). */
+    fun fallbackFolder(item: MediaItem) = g.restorer.writableRelativePath(item.relativePath, item.mediaType == "video", item.bucket).first
 
     /** Copia de seguridad de una sola foto o vídeo en el PC (desde el visor). Comprueba antes el espacio del PC. */
     fun backupOne(item: MediaItem) = launchBusy(getApplication<Application>().getString(R.string.backup_checking)) {

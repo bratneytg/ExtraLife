@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — 2026-12-20
+- «Descargar original» (visor) ya no lo deja en la caché privada de la app: lo devuelve a la galería en su carpeta original, con su nombre y fechas, y aparece en todas las galerías del móvil
+- Con «Acceso a todos los archivos» (opcional, Ajustes → Liberar y restaurar) cada foto vuelve a su carpeta exacta, también WhatsApp o Descargas, conservando la fecha de modificación; sin él, esas carpetas van a Pictures/<álbum> y se avisa
+- La restauración masiva (Recuperar) usa la misma lógica
+
 ## 0.5.0 — 2026-12-20
 ### App Android
 - Conexión por **cable USB**: nuevo modo «Cable USB» (y «Automática» prueba el cable primero). Va por `adb reverse` sin usar Wi-Fi ni datos, con la misma huella fijada. La transferencia no exige red en ese modo, y la vinculación también puede hacerse por cable.

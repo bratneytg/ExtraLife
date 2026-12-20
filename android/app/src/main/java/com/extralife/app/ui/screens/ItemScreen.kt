@@ -91,7 +91,13 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
     val pager = rememberPagerState(initialPage = startIndex) { items.size }
     var chrome by remember { mutableStateOf(true) }
     var showInfo by remember { mutableStateOf(false) }
-    val originals = remember { mutableStateMapOf<Long, File>() }
+    // Originales ya devueltos a la galería en esta sesión del visor (URI de MediaStore)
+    val originals = remember { mutableStateMapOf<Long, Uri>() }
+    // Pendiente de decidir: permitir «Acceso a todos los archivos» o guardar en DCIM/Pictures
+    var askAllFiles by remember { mutableStateOf<Pair<MediaItem, (Uri) -> Unit>?>(null) }
+    fun fetchOriginal(item: MediaItem, then: (Uri) -> Unit) {
+        if (vm.needsAllFilesAccess(item)) askAllFiles = item to then else vm.downloadOriginal(item, then)
+    }
     // Versión mostrada por foto: true = copia reducida, false = original
     val reducedChoice = remember { mutableStateMapOf<Long, Boolean>() }
     fun showsReduced(it: MediaItem) = reducedChoice[it.id] ?: (it.uri == null && originals[it.id] == null)
@@ -101,7 +107,7 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
     var playing by remember { mutableStateOf<Long?>(null) }
     fun play(it: MediaItem) {
         if (it.uri != null || originals[it.id] != null) playing = it.id
-        else if (it.remoteAssetId != null && it.sha256 != null) vm.downloadOriginal(it) { f -> originals[it.id] = f; playing = it.id }
+        else if (it.remoteAssetId != null && it.sha256 != null) fetchOriginal(it) { u -> originals[it.id] = u; playing = it.id }
     }
     val ctx = LocalContext.current
     val current = items.getOrNull(pager.currentPage) ?: return
@@ -113,7 +119,7 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
             val item = items.getOrNull(page) ?: return@HorizontalPager
             if (item.mediaType == "video" && playing == item.id && page == pager.currentPage) {
                 // Reproductor integrado: el vídeo se ve sin salir de la app
-                val videoUri = originals[item.id]?.let { Uri.fromFile(it) } ?: item.uri?.let(Uri::parse)
+                val videoUri = originals[item.id] ?: item.uri?.let(Uri::parse)
                 if (videoUri != null) VideoPlayer(videoUri, onControls = { chrome = it })
             } else {
                 ZoomableMedia(item, modelFor(item), onTap = { chrome = !chrome },
@@ -137,7 +143,7 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                 if (current.mediaType == "image" && hasReduced(current) && (current.uri != null || current.remoteAssetId != null)) {
                     VersionToggle(reduced = showsReduced(current) ) { wantReduced ->
                         if (!wantReduced && current.uri == null && originals[current.id] == null) {
-                            vm.downloadOriginal(current) { f -> originals[current.id] = f; reducedChoice[current.id] = false }
+                            fetchOriginal(current) { u -> originals[current.id] = u; reducedChoice[current.id] = false }
                         } else reducedChoice[current.id] = wantReduced
                     }
                 }
@@ -154,8 +160,7 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 ViewerAction(Icons.Outlined.Share, stringResource(R.string.share)) {
-                    val uri = originals[current.id]?.let { FileProvider.getUriForFile(ctx, ctx.packageName + ".files", it) }
-                        ?: current.uri?.let(Uri::parse)
+                    val uri = originals[current.id] ?: current.uri?.let(Uri::parse)
                     if (uri != null) ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                         type = current.mimeType ?: "image/*"
                         putExtra(Intent.EXTRA_STREAM, uri)
@@ -173,13 +178,41 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                     ViewerAction(Icons.Outlined.Tune, stringResource(R.string.edit)) { onEdit(current.id) }
                 }
                 if (current.remoteAssetId != null && current.uri == null) {
+                    // Descarga el original a su carpeta de la galería (lo ven todas las galerías del móvil)
                     ViewerAction(Icons.Outlined.Download, stringResource(R.string.download_original)) {
-                        vm.downloadOriginal(current) { f -> originals[current.id] = f }
+                        fetchOriginal(current) { u -> originals[current.id] = u }
                     }
-                    ViewerAction(Icons.Outlined.Restore, stringResource(R.string.restore_to_gallery)) { vm.restoreOne(current) }
                 }
             }
         }
+    }
+
+    askAllFiles?.let { (item, then) ->
+        val fallback = remember(item.id) { vm.fallbackFolder(item) }
+        var waitingGrant by remember { mutableStateOf(false) }
+        androidx.lifecycle.compose.LifecycleResumeEffect(waitingGrant) {
+            if (waitingGrant && vm.hasAllFilesAccess()) { askAllFiles = null; vm.downloadOriginal(item, then) }
+            onPauseOrDispose { }
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askAllFiles = null },
+            title = { Text(stringResource(R.string.allfiles_title)) },
+            text = { Text(stringResource(R.string.allfiles_text, item.relativePath.trimEnd('/'), fallback.trimEnd('/'))) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    waitingGrant = true
+                    runCatching {
+                        ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.parse("package:" + ctx.packageName)))
+                    }
+                }) { Text(stringResource(R.string.allfiles_allow)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { askAllFiles = null; vm.downloadOriginal(item, then) }) {
+                    Text(stringResource(R.string.allfiles_fallback, fallback.trimEnd('/')))
+                }
+            },
+        )
     }
 
     if (showInfo) {

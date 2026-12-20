@@ -320,4 +320,16 @@
     <string name="background_limited">segundo plano limitado</string>
     <string name="set_bandwidth_desc">Limita la velocidad de subida al PC (0 = sin límite). Útil con datos móviles.</string>
     <string name="set_system">Sistema</string>
+    <!-- 0.5.1: descargar el original a su carpeta -->
+    <string name="restored_in_folder">Original guardado en %1$s: ya aparece en todas las galerías</string>
+    <string name="restored_other_folder">Original guardado en %1$s (Android no deja escribir en %2$s sin «Acceso a todos los archivos»)</string>
+    <string name="allfiles_title">Volver a su carpeta original</string>
+    <string name="allfiles_text">Esta foto estaba en «%1$s». Android solo deja devolverla ahí si permites a ExtraLife el «Acceso a todos los archivos». Si no, se guardará en «%2$s». En los dos casos aparecerá en todas las galerías.</string>
+    <string name="allfiles_allow">Permitir acceso</string>
+    <string name="allfiles_fallback">Guardar en %1$s</string>
+    <string name="set_restore_folder">Restaurar en la carpeta exacta</string>
+    <string name="set_restore_folder_on">Activado: cada foto vuelve a su carpeta original (WhatsApp, Descargas…), con su nombre y fechas.</string>
+    <string name="set_restore_folder_off">Sin «Acceso a todos los archivos», las fotos de carpetas como WhatsApp o Descargas se restauran en Pictures/&lt;álbum&gt;. Las de Cámara (DCIM) y Pictures vuelven siempre a su carpeta.</string>
+    <string name="set_restore_folder_grant">Permitir acceso a todos los archivos</string>
+    <string name="set_free_restore">Liberar y restaurar</string>
 </resources>
