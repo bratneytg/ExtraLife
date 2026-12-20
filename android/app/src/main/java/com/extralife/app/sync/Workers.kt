@@ -189,14 +189,17 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 }
 
 /**
- * Vídeos reducidos de los vídeos ya liberados (o que solo están en el PC): descarga el original verificado,
- * lo recodifica en calidad reducida y borra la descarga. Uno a uno, con notificación de progreso.
+ * Vídeos reducidos, aparte de la subida (que no espera por ellos). Para cada vídeo verificado en el PC sin vídeo
+ * reducido: usa el original del móvil si sigue ahí, o lo descarga del PC (verificado) y borra la descarga.
+ * - Vídeos que ya son tan pequeños como su versión reducida: se usa una copia tal cual (sin recodificar).
+ * - Límite de tiempo por vídeo: si la recodificación se atasca, se omite (queda el fotograma) y se sigue.
+ * Nunca toca los originales: solo escribe en el almacenamiento privado de la app.
  */
 class PreviewWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     private fun foreground(text: String, done: Long, total: Long) = ForegroundInfo(
-        Notifications.ID_PROGRESS,
-        Notifications.progress(applicationContext, applicationContext.getString(R.string.vpreview_title), text, done, total),
+        Notifications.ID_PREVIEW,
+        Notifications.progress(applicationContext, applicationContext.getString(R.string.vpreview_title), text, done, total, actions = false),
         ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
     )
 
@@ -204,36 +207,75 @@ class PreviewWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
     override suspend fun doWork(): Result {
         val g = (applicationContext as ExtraLifeApp).graph
-        val s = g.settings.current()
-        val shortSide = s.videoPreviewShortSide.takeIf { it > 0 } ?: return Result.success()
-        val todo = g.db.media().videosWithoutPreview()
-        if (todo.isEmpty()) return Result.success()
         var made = 0
-        for ((i, item) in todo.withIndex()) {
-            val text = applicationContext.getString(R.string.preview_progress, i + 1, todo.size, item.displayName)
-            runCatching { setForeground(foreground(text, i.toLong(), todo.size.toLong())) }
-            try {
-                val file = g.restorer.download(item.remoteAssetId!!, item.sha256!!, item.size)
-                try {
-                    val path = g.io.makeVideoPreview(item, android.net.Uri.fromFile(file), shortSide)
-                    g.db.media().setPreview(item.id, path)
-                    made++
-                } finally {
-                    file.delete()
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: com.extralife.app.sync.Restorer.NoSpaceException) {
-                g.engine.log("PREVIEW", e.message ?: "Sin espacio")
+        var skipped = 0
+        // Se repite mientras vayan llegando vídeos nuevos verificados (la migración sigue en paralelo)
+        repeat(50) {
+            val s = g.settings.current()
+            val shortSide = s.videoPreviewShortSide.takeIf { it > 0 } ?: return Result.success()
+            val todo = g.db.media().videosWithoutPreview()
+            if (todo.isEmpty()) {
+                if (made + skipped > 0) g.engine.log("PREVIEW", "Vídeos reducidos: $made creados, $skipped omitidos")
                 return Result.success()
-            } catch (e: java.io.IOException) {
-                g.engine.log("PREVIEW", "Sin conexión con el PC: ${e.message}")
-                return Result.retry()
-            } catch (e: Exception) {
-                g.engine.log("PREVIEW", "${item.displayName}: ${e.message}")
+            }
+            for ((i, item) in todo.withIndex()) {
+                val text = applicationContext.getString(R.string.preview_progress, i + 1, todo.size, item.displayName)
+                runCatching { setForeground(foreground(text, i.toLong(), todo.size.toLong())) }
+                var downloaded: java.io.File? = null
+                try {
+                    val fresh = g.db.media().get(item.id) ?: continue
+                    if (fresh.previewPath != null) continue
+                    val source = fresh.uri?.let(android.net.Uri::parse) ?: run {
+                        downloaded = g.restorer.download(fresh.remoteAssetId!!, fresh.sha256!!, fresh.size)
+                        android.net.Uri.fromFile(downloaded)
+                    }
+                    val path = makeOne(g, fresh, source, shortSide)
+                    g.db.media().setPreview(fresh.id, path ?: "")
+                    if (path != null) made++ else skipped++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Restorer.NoSpaceException) {
+                    g.engine.log("PREVIEW", e.message ?: "Sin espacio")
+                    return Result.success()
+                } catch (e: java.io.IOException) {
+                    g.engine.log("PREVIEW", "Sin conexión con el PC: ${e.message}")
+                    return Result.retry()
+                } catch (e: Exception) {
+                    g.db.media().setPreview(item.id, "")
+                    skipped++
+                    g.engine.log("PREVIEW", "${item.displayName}: ${e.message}")
+                } finally {
+                    downloaded?.delete()
+                }
             }
         }
-        g.engine.log("PREVIEW", "$made vídeos reducidos creados")
         return Result.success()
+    }
+
+    /** Devuelve la ruta del vídeo reducido, o null si se omite (sin datos o tiempo agotado). */
+    private suspend fun makeOne(g: com.extralife.app.AppGraph, item: com.extralife.app.data.db.MediaItem, source: android.net.Uri, shortSide: Int): String? {
+        val ctx = applicationContext
+        val info = com.extralife.app.media.VideoTools.info(ctx, source) ?: return null
+        val out = java.io.File(com.extralife.app.media.VideoTools.previewDir(ctx), "${item.sha256 ?: item.id}.mp4")
+        val opts = com.extralife.app.media.VideoTools.previewOptions(shortSide)
+        // ¿Ya es tan ligero como la versión reducida? Entonces la copia ligera es el propio vídeo (sin recodificar).
+        val seconds = (info.durationMs / 1000.0).coerceAtLeast(1.0)
+        val reducedBytes = seconds * (opts.bitrate + 128_000) / 8
+        if (minOf(info.width, info.height) <= shortSide && item.size <= reducedBytes * 1.3) {
+            ctx.contentResolver.openInputStream(source)!!.use { input -> out.outputStream().use { input.copyTo(it, 1 shl 20) } }
+            return out.absolutePath
+        }
+        // Límite: 3 veces la duración, mínimo 2 minutos (el códec por hardware suele ir varias veces más rápido)
+        val limit = maxOf(120_000L, info.durationMs * 3)
+        val ok = kotlinx.coroutines.withTimeoutOrNull(limit) {
+            com.extralife.app.media.VideoTools.export(ctx, source, out, opts)
+            true
+        }
+        if (ok == null) {
+            out.delete()
+            g.engine.log("PREVIEW", "${item.displayName}: la recodificación superó ${limit / 1000} s; se deja el fotograma")
+            return null
+        }
+        return out.absolutePath
     }
 }

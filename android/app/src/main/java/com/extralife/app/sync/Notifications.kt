@@ -19,6 +19,7 @@ object Notifications {
     const val ID_READY = 1002
     const val ID_ERROR = 1003
     const val ID_PAUSED = 1004
+    const val ID_PREVIEW = 1005
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -36,7 +37,7 @@ object Notifications {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    fun progress(context: Context, title: String, text: String, done: Long, total: Long) =
+    fun progress(context: Context, title: String, text: String, done: Long, total: Long, actions: Boolean = true) =
         NotificationCompat.Builder(context, CH_PROGRESS)
             .setSmallIcon(R.drawable.ic_stat_upload)
             .setContentTitle(title)
@@ -47,10 +48,15 @@ object Notifications {
             .setContentIntent(openApp(context))
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, context.getString(R.string.pause), PendingIntent.getBroadcast(
-                context, 8, Intent(context, PauseTransferReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
-            .addAction(0, context.getString(R.string.stop), PendingIntent.getBroadcast(
-                context, 7, Intent(context, CancelTransferReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .apply {
+                // Pausar/Detener solo en las transferencias (no en la creación de vídeos reducidos)
+                if (actions) {
+                    addAction(0, context.getString(R.string.pause), PendingIntent.getBroadcast(
+                        context, 8, Intent(context, PauseTransferReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
+                    addAction(0, context.getString(R.string.stop), PendingIntent.getBroadcast(
+                        context, 7, Intent(context, CancelTransferReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
+                }
+            }
             .build()
 
     /** Aviso fijo de «en pausa» con botón Reanudar, para no olvidar una migración a medias. */

@@ -31,7 +31,9 @@ class AppGraph(app: Application) {
     val io = MediaIo(app)
     val scanner = MediaScanner(app, db.media())
     val mirror = com.extralife.app.media.GalleryMirror(app, db.media(), settings)
-    val engine = ArchiveEngine(db.media(), db.activity(), api, io, settings)
+    // Al verificar vídeos se lanza (aparte) la creación de sus vídeos reducidos
+    val engine = ArchiveEngine(db.media(), db.activity(), api, io, settings,
+        onVideosVerified = { scope.launch { com.extralife.app.sync.WorkScheduler.makePreviews(app, settings.current()) } })
     val restorer = Restorer(app, api, db.media(), db.activity(), io)
     val editIo = com.extralife.app.edit.EditIo(app, io, restorer)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default +

@@ -360,6 +360,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun videosWithoutPreview() = dao.videosWithoutPreview().size
 
     fun makeMissingPreviews() = viewModelScope.launch(safe) {
+        dao.retryFailedPreviews()
         com.extralife.app.sync.WorkScheduler.makePreviews(getApplication(), g.settings.current())
         toast(getApplication<Application>().getString(R.string.preview_started))
     }

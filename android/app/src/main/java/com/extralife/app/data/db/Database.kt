@@ -186,9 +186,16 @@ interface MediaDao {
     @Query("UPDATE media_item SET previewPath = :path WHERE id = :id")
     suspend fun setPreview(id: Long, path: String?)
 
-    /** Vídeos ya fuera del móvil sin vídeo reducido (para crearlo descargando el original del PC). */
-    @Query("SELECT * FROM media_item WHERE mediaType = 'video' AND previewPath IS NULL AND remoteAssetId IS NOT NULL AND uri IS NULL AND state IN ('FREED','REMOTE_ONLY')")
+    /**
+     * Vídeos verificados en el PC sin vídeo reducido: en el móvil (se usa el original local) o ya liberados
+     * (se descarga del PC). previewPath = "" significa que no se pudo crear y no se reintenta solo.
+     */
+    @Query("SELECT * FROM media_item WHERE mediaType = 'video' AND previewPath IS NULL AND remoteAssetId IS NOT NULL AND state IN ('VERIFIED','FREED','REMOTE_ONLY') ORDER BY size")
     suspend fun videosWithoutPreview(): List<MediaItem>
+
+    /** Permite reintentar los vídeos reducidos que fallaron. */
+    @Query("UPDATE media_item SET previewPath = NULL WHERE previewPath = ''")
+    suspend fun retryFailedPreviews()
 
     @Query("UPDATE media_item SET galleryCopyId = :copyId WHERE id = :id")
     suspend fun setGalleryCopy(id: Long, copyId: Long?)

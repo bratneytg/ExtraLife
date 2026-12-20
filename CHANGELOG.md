@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.1 — 2026-12-20 (App Android)
+- La subida ya no espera a crear el vídeo reducido (se atascaba minutos con algunos vídeos de WhatsApp): se crea aparte (`PreviewWorker`), con límite de tiempo por vídeo; los vídeos ya pequeños se copian sin recodificar. Los originales nunca se tocan
+
 ## 0.8.0 — 2026-12-20 (App Android)
 - **Copia ligera en vídeo**: al archivar un vídeo se guarda en el móvil una versión reducida (MP4 H.264/AAC por hardware; 480p por defecto, o 360p o 720p, o solo fotograma). El original sigue en el PC y se recupera con «Descargar original»
 - Los vídeos ya liberados pueden tener también su versión reducida: Ajustes → Copia ligera → «Crear vídeos reducidos de los ya liberados». Se descarga cada original verificado del PC, se reduce y se borra la descarga
