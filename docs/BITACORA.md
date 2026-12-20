@@ -1,5 +1,17 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Subir una foto concreta durante la migración (0.7.5)
+### Petición
+Con una subida grande en curso, subir una foto concreta: que pase la primera de la cola si la migración está en marcha, o que se suba sola si está en pausa. Sirve para probar las miniaturas en Google Fotos.
+
+### Hecho
+- `ArchiveEngine`:
+  - lista de prioridad en memoria (`prioritize`) que el bucle consulta antes de cada archivo, así que un elemento añadido mientras se sube se intercala justo después del archivo en curso;
+  - `runQueue(onlyIds)` sube solo los elementos indicados.
+- `WorkScheduler.uploadOnly`: trabajo de WorkManager urgente con la lista de ids. `TransferRunner` no le aplica la pausa y no hace restauraciones.
+- `MainViewModel.backupOne` (botón «Copia en el PC» del visor): si la migración está en pausa, usa la subida suelta; si no, prioriza la foto y lanza la cola si hacía falta.
+- Comprobado en el Pixel: tras instalar la 0.7.4 y abrir la app, las copias de `Pictures/ExtraLife/` se regeneraron a las 11:02 con EXIF estándar (orientación SHORT 1, sin `ImageWidth/ImageLength/LightSource`).
+
 ## 2026-12-20 — Copias ligeras en negro en Google Fotos (0.7.4)
 ### Petición
 En Google Fotos las copias ligeras salen como un elemento negro, sin miniatura.

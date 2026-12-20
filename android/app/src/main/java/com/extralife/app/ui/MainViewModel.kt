@@ -266,8 +266,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return@launchBusy
         }
         dao.queue(listOf(fresh.id))
-        Transfers.start(res, userInitiated = true)
-        _ui.update { it.copy(message = res.getString(R.string.backup_started, fresh.displayName)) }
+        val s = g.settings.current()
+        if (s.transfersPaused) {
+            // Migración en pausa: esta foto se sube sola, sin reanudar el resto de la cola
+            com.extralife.app.sync.WorkScheduler.uploadOnly(res, s, listOf(fresh.id))
+            _ui.update { it.copy(message = res.getString(R.string.backup_started_alone, fresh.displayName)) }
+        } else {
+            // Migración en marcha (o sin cola): pasa la primera
+            com.extralife.app.sync.ArchiveEngine.prioritize(fresh.id)
+            Transfers.start(res, userInitiated = true)
+            _ui.update { it.copy(message = res.getString(R.string.backup_started_first, fresh.displayName)) }
+        }
     }
 
     /** Restaurar a la galería: se encola y se procesa en segundo plano (no se corta si cierras la app). */

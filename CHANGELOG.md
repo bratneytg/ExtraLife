@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.5 — 2026-12-20 (App Android)
+- «Copia en el PC» de una foto durante una migración grande: si la migración está en marcha, esa foto **pasa la primera** de la cola; si está **en pausa**, se sube sola, sin reanudar el resto
+
 ## 0.7.4 — 2026-12-20 (App Android)
 - Copias ligeras en la galería del teléfono: se recodifican con EXIF estándar (orientación 1, sin las etiquetas LONG que añade Android) para que Google Fotos no muestre su miniatura en negro. Las copias ya publicadas se regeneran una vez al abrir la app
 

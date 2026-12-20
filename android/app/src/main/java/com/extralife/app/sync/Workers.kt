@@ -67,6 +67,17 @@ object WorkScheduler {
         )
     }
 
+    /** Sube solo estos elementos, ya, aunque la migración esté en pausa (y sin esperar a la cola). */
+    fun uploadOnly(context: Context, s: AppSettings, ids: List<Long>) {
+        val req = OneTimeWorkRequestBuilder<UploadWorker>()
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+            .setInputData(workDataOf(UploadWorker.KEY_USER to true, UploadWorker.KEY_ONLY to ids.toLongArray()))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(network(s, allowMetered = s.allowMobileData)).build())
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork("$UPLOAD-only-${ids.joinToString("-")}", ExistingWorkPolicy.KEEP, req)
+    }
+
     /** Subida de la cola: inmediata (acción del usuario) o con las condiciones configuradas. */
     fun upload(context: Context, s: AppSettings, userInitiated: Boolean) {
         val b = OneTimeWorkRequestBuilder<UploadWorker>()
@@ -129,7 +140,8 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val g = (applicationContext as ExtraLifeApp).graph
         val s = g.settings.current()
         val user = inputData.getBoolean(KEY_USER, false)
-        if (s.transfersPaused) return Result.success() // en pausa: la cola se conserva
+        val only = inputData.getLongArray(KEY_ONLY)?.toList()
+        if (s.transfersPaused && only == null) return Result.success() // en pausa: la cola se conserva
         if (!user && !ArchiveRules.inWindow(s, LocalTime.now().hour)) {
             g.engine.log("UPLOAD", "Fuera de la franja horaria permitida; se reintentará más tarde")
             return Result.retry()
@@ -137,6 +149,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         runCatching { setForeground(foreground(applicationContext.getString(R.string.uploading_prepare), 0, 0)) }
         val outcome = try {
             TransferRunner(applicationContext).run(
+                onlyIds = only,
                 shouldContinue = {
                     val now = g.settings.current()
                     if (!user && !ArchiveRules.inWindow(now, LocalTime.now().hour)) "Fin de la franja horaria" else null
@@ -160,5 +173,6 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
     companion object {
         const val KEY_USER = "user"
+        const val KEY_ONLY = "only"
     }
 }

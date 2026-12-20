@@ -348,4 +348,6 @@
     <string name="transfer_pill_paused">En pausa · %1$d pendientes</string>
     <string name="set_pause">Pausar transferencias</string>
     <string name="set_pause_desc">Detiene la subida (o restauración) en curso sin perder la cola: lo ya enviado queda en el PC y el archivo a medias sigue desde el último trozo al reanudar.</string>
+    <string name="backup_started_first">%1$s se sube la primera de la cola</string>
+    <string name="backup_started_alone">Subiendo %1$s (el resto de la migración sigue en pausa)</string>
 </resources>

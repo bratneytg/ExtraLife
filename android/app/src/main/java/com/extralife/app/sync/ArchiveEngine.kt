@@ -46,11 +46,24 @@ class ArchiveEngine(
     suspend fun preflight(items: List<MediaItem>): PreflightResponse =
         api.preflight(items.map { PreflightItem(sha256 = it.sha256?.takeIf { _ -> it.shaForModified == it.dateModified }, size = it.size) })
 
+    companion object {
+        /** Elementos que el usuario pidió subir ya («Copia en el PC»): pasan delante del resto de la cola. */
+        private val priority = java.util.concurrent.ConcurrentLinkedDeque<Long>()
+        fun prioritize(id: Long) { priority.remove(id); priority.addFirst(id) }
+    }
+
+    /**
+     * Sube la cola. Con [onlyIds] sube solo esos elementos (subida suelta: funciona aunque la migración esté en
+     * pausa). Antes de cada archivo atiende primero los elementos prioritarios.
+     */
     suspend fun runQueue(
         shouldContinue: suspend () -> String? = { null },
+        onlyIds: Collection<Long>? = null,
         onProgress: suspend (Progress) -> Unit = {},
     ): Outcome {
-        val queue = dao.pendingUploads()
+        val queue = if (onlyIds != null) dao.getAll(onlyIds.toList())
+            .filter { it.state == ItemState.QUEUED || it.state == ItemState.UPLOADING }
+        else dao.pendingUploads()
         if (queue.isEmpty()) return Outcome(0, 0, 0, null)
         val totalBytes = queue.sumOf { it.size }
         // Comprobación de espacio antes de empezar: si no cabe, no se sube nada.
@@ -63,9 +76,23 @@ class ArchiveEngine(
         var failed = 0
         var verifiedBytes = 0L
         var sentBefore = 0L
-        for ((i, original) in queue.withIndex()) {
+        val byId = queue.associateBy { it.id }
+        // Orden dinámico: los prioritarios que lleguen mientras se sube se intercalan antes del siguiente.
+        val iterator = queue.iterator()
+        var i = -1
+        while (true) {
+            val prio = if (onlyIds == null) priority.pollFirst() else null
+            val original = when {
+                prio != null -> byId[prio] ?: dao.get(prio) ?: continue
+                iterator.hasNext() -> iterator.next()
+                else -> break
+            }
+            i++
             currentCoroutineContext().ensureActive()
-            shouldContinue()?.let { reason -> return Outcome(verified, failed, verifiedBytes, reason) }
+            shouldContinue()?.let { reason ->
+                if (prio != null) priority.addFirst(prio)
+                return Outcome(verified, failed, verifiedBytes, reason)
+            }
             val fresh = dao.get(original.id) ?: continue
             if (fresh.state != ItemState.QUEUED && fresh.state != ItemState.UPLOADING) continue
             try {
