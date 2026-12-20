@@ -1,5 +1,15 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Prueba en el Pixel y error de cursor (0.7.3)
+- **Probada la pausa en el Pixel** durante la migración por cable (10 435 pendientes):
+  - el botón ⏸ de la píldora detiene la subida: el PC se queda en 13 750 archivos;
+  - aparece la notificación «Transferencia en pausa» con «Reanudar»;
+  - la píldora pasa a «En pausa · N pendientes» con ▶.
+- **Error encontrado** en la prueba: aviso «Couldn't read row 1130, col 0 from CursorWindow» (en el registro: ventana de 1129 filas y 27 columnas).
+  - Causa: consultas Room de muchas filas (`all`, `byState`, `observe`…) leídas en varias ventanas de cursor mientras la migración escribe en la tabla.
+  - Arreglo: `@Transaction` en esas consultas, para que la lectura sea consistente.
+- La migración quedó **en pausa** tras la prueba: se reanuda con «Reanudar».
+
 ## 2026-12-20 — Pausar la migración y papelera o borrado al liberar (0.7.2)
 ### Petición
 Un botón para pausar la subida durante una migración grande. Al liberar espacio, poder elegir entre enviar las fotos a la papelera o borrarlas directamente.

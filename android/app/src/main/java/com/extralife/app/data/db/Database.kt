@@ -9,6 +9,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
@@ -79,6 +80,9 @@ data class StateSummary(val state: ItemState, val count: Int, val bytes: Long)
 
 @Dao
 interface MediaDao {
+    // Lectura consistente: con miles de filas el cursor ocupa varias «ventanas» y, si la migración escribe
+    // entre una y otra, Android falla con «Couldn't read row … from CursorWindow».
+    @Transaction
     @Query("SELECT * FROM media_item WHERE (:folder IS NULL OR relativePath = :folder) ORDER BY dateTaken DESC")
     fun observe(folder: String?): Flow<List<MediaItem>>
 
@@ -88,18 +92,33 @@ interface MediaDao {
     @Query("SELECT * FROM media_item WHERE id = :id")
     suspend fun get(id: Long): MediaItem?
 
+    // Lectura consistente: con miles de filas el cursor ocupa varias «ventanas» y, si la migración escribe
+    // entre una y otra, Android falla con «Couldn't read row … from CursorWindow».
+    @Transaction
     @Query("SELECT * FROM media_item WHERE id IN (:ids)")
     suspend fun getAll(ids: List<Long>): List<MediaItem>
 
+    // Lectura consistente: con miles de filas el cursor ocupa varias «ventanas» y, si la migración escribe
+    // entre una y otra, Android falla con «Couldn't read row … from CursorWindow».
+    @Transaction
     @Query("SELECT * FROM media_item WHERE mediaStoreId IS NOT NULL")
     suspend fun allWithMediaStore(): List<MediaItem>
 
+    // Lectura consistente: con miles de filas el cursor ocupa varias «ventanas» y, si la migración escribe
+    // entre una y otra, Android falla con «Couldn't read row … from CursorWindow».
+    @Transaction
     @Query("SELECT * FROM media_item")
     suspend fun all(): List<MediaItem>
 
+    // Lectura consistente: con miles de filas el cursor ocupa varias «ventanas» y, si la migración escribe
+    // entre una y otra, Android falla con «Couldn't read row … from CursorWindow».
+    @Transaction
     @Query("SELECT * FROM media_item WHERE state = :state ORDER BY dateTaken")
     suspend fun byState(state: ItemState): List<MediaItem>
 
+    // Lectura consistente: con miles de filas el cursor ocupa varias «ventanas» y, si la migración escribe
+    // entre una y otra, Android falla con «Couldn't read row … from CursorWindow».
+    @Transaction
     @Query("SELECT * FROM media_item WHERE state IN ('QUEUED','UPLOADING') ORDER BY dateTaken")
     suspend fun pendingUploads(): List<MediaItem>
 
@@ -143,6 +162,9 @@ interface MediaDao {
     @Query("UPDATE media_item SET state = 'RESTORING', lastError = NULL WHERE id IN (:ids) AND state IN ('FREED','REMOTE_ONLY')")
     suspend fun queueRestore(ids: List<Long>)
 
+    // Lectura consistente: con miles de filas el cursor ocupa varias «ventanas» y, si la migración escribe
+    // entre una y otra, Android falla con «Couldn't read row … from CursorWindow».
+    @Transaction
     @Query("SELECT id, state, uri, thumbPath FROM media_item")
     fun observeMirrorKeys(): Flow<List<MirrorKey>>
 

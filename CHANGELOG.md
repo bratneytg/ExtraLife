@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.3 — 2026-12-20 (App Android)
+- Arreglado el aviso «Couldn't read row … from CursorWindow» durante migraciones grandes: las lecturas de listas largas del índice se hacen en una transacción
+
 ## 0.7.2 — 2026-12-20 (App Android)
 - **Pausar y reanudar** las transferencias sin perder la cola: botón en la píldora «Transfiriendo», acción «Pausar» en la notificación de progreso, aviso con «Reanudar» mientras está en pausa e interruptor en Ajustes → Transferencias. El archivo a medias sigue desde el último trozo confirmado
 - **Liberar espacio**: elegir en la misma pantalla entre «Mover a la papelera» y «Eliminar definitivamente»

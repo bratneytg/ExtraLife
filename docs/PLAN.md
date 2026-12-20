@@ -2,7 +2,7 @@
 
 Leyenda: ✅ implementado · 🟡 parcial · ⏳ pendiente
 
-> Estado (2026-12-20, versión móvil 0.7.2 · PC 0.7.0): las dos partes compilan y pasan sus pruebas.
+> Estado (2026-12-20, versión móvil 0.7.3 · PC 0.7.0): las dos partes compilan y pasan sus pruebas.
 > Probado en el Pixel 8 Pro: vinculación, archivado, liberar, restaurar y conexión por cable USB (migración completa en curso).
 > Pendiente de probar en el móvil: copias ligeras en la galería del sistema (0.6.0) y descarga del original a su carpeta (0.5.1).
 > Pendiente de probar con datos reales: biblioteca de fotos del panel (0.7.0).
