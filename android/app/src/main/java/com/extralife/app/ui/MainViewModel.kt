@@ -364,6 +364,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val CAMERA = "DCIM/Camera/"
+        /** Máximo de elementos por solicitud de papelera/borrado de MediaStore (límite de Android: 2000). */
+        const val DELETE_BATCH = 1000
         fun isCamera(path: String) = path.equals(CAMERA, ignoreCase = true)
     }
 }

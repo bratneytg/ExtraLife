@@ -1,5 +1,10 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Liberar espacio por tandas (app 0.7.1)
+- **Cierre al liberar espacio** (informe del Pixel 8 Pro, 0.5.1): `MediaStore.createTrashRequest` lanzaba «URI list restricted to 2000 per request» con más de 2000 originales verificados.
+- Ahora se libera **por tandas de 1000**, con una confirmación del sistema por tanda. Al aceptar una, se abre la siguiente; si se cancela, se para y lo ya liberado se queda liberado. La pantalla avisa de cuántas tandas habrá y muestra el progreso.
+- Si Android rechaza la solicitud por otro motivo, se muestra un aviso en lugar de cerrar la app.
+
 ## 2026-12-20 — Biblioteca de fotos en el panel del PC (0.7.0)
 ### Petición
 Interactuar con las fotos desde la app de PC: ordenarlas por criterios, borrarlas, abrirlas, abrirlas en la carpeta, editarlas y otras opciones para administrarlo todo desde la app.

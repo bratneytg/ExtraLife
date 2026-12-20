@@ -243,17 +243,40 @@ fun PreviewDialog(vm: MainViewModel, p: ArchivePreview, @Suppress("UNUSED_PARAME
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FreeSpaceScreen(vm: MainViewModel, onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
     val s by vm.settings.collectAsStateWithLifecycle()
     var items by remember { mutableStateOf<List<MediaItem>?>(null) }
     var pending by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    // Android acepta como máximo 2000 elementos por solicitud de papelera/borrado: se libera por tandas,
+    // con una confirmación del sistema por tanda, y se sigue con la siguiente al aceptar.
+    var remaining by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var freedSoFar by remember { mutableStateOf(0) }
+    fun launchBatch(launch: (List<MediaItem>) -> Unit) {
+        val batch = remaining.take(MainViewModel.DELETE_BATCH)
+        if (batch.isEmpty()) { onBack(); return }
+        pending = batch
+        launch(batch)
+    }
     LaunchedEffect(Unit) { items = vm.freeableItems() }
+    var next by remember { mutableStateOf(0) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) {
             vm.onDeleteConfirmed(pending)
-            onBack()
+            freedSoFar += pending.size
+            remaining = remaining.drop(pending.size)
+            pending = emptyList()
+            if (remaining.isEmpty()) onBack() else next++
+        } else {
+            // Cancelado en el diálogo del sistema: se para aquí; lo ya liberado queda liberado.
+            pending = emptyList(); remaining = emptyList()
+            if (freedSoFar > 0) onBack()
         }
     }
+    fun start(batch: List<MediaItem>) {
+        runCatching { vm.buildDeleteRequest(batch) }
+            .onSuccess { launcher.launch(IntentSenderRequest.Builder(it.intentSender).build()) }
+            .onFailure { e -> pending = emptyList(); remaining = emptyList(); vm.toast(e.message ?: e.toString()) }
+    }
+    LaunchedEffect(next) { if (next > 0) launchBatch(::start) }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.free_space)) },
@@ -268,11 +291,18 @@ fun FreeSpaceScreen(vm: MainViewModel, onBack: () -> Unit) {
             Text(stringResource(R.string.free_summary, list.size, bytes(list.sumOf { it.size })), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(if (s.deleteMode.name == "TRASH") R.string.free_trash_desc else R.string.free_delete_desc),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = {
-                scope.launch {
-                    pending = list
-                    launcher.launch(IntentSenderRequest.Builder(vm.buildDeleteRequest(list).intentSender).build())
-                }
+            val batches = (list.size + MainViewModel.DELETE_BATCH - 1) / MainViewModel.DELETE_BATCH
+            if (batches > 1) {
+                Text(stringResource(R.string.free_batches, batches, MainViewModel.DELETE_BATCH),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (remaining.isNotEmpty()) {
+                Text(stringResource(R.string.free_progress, freedSoFar, list.size), style = MaterialTheme.typography.bodyMedium)
+            }
+            Button(enabled = remaining.isEmpty(), onClick = {
+                remaining = list
+                freedSoFar = 0
+                launchBatch(::start)
             }) { Text(stringResource(R.string.free_confirm)) }
         }
         LazyVerticalGrid(GridCells.Adaptive(88.dp), Modifier.fillMaxSize()) {
