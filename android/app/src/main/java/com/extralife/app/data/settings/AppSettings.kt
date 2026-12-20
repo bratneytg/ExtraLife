@@ -45,6 +45,8 @@ data class AppSettings(
     val thumbQuality: Int = 80,
     // Copia ligera de los vídeos: lado corto en píxeles del MP4 reducido (0 = solo un fotograma)
     val videoPreviewShortSide: Int = 480,
+    /** Muestra las fotos Ultra HDR con su brillo extra (Android 14+). */
+    val ultraHdr: Boolean = true,
     /** Publica la copia ligera en Pictures/ExtraLife para que Google Fotos y la galería del sistema la muestren. */
     val showInSystemGallery: Boolean = true,
     // Borrado
@@ -91,6 +93,7 @@ class SettingsRepository(private val context: Context) {
         val thumbSize = intPreferencesKey("thumbSize")
         val thumbQuality = intPreferencesKey("thumbQuality")
         val videoPreview = intPreferencesKey("videoPreviewShortSide")
+        val ultraHdr = booleanPreferencesKey("ultraHdr")
         val systemGallery = booleanPreferencesKey("showInSystemGallery")
         val deleteMode = stringPreferencesKey("deleteMode")
         val connectionMode = stringPreferencesKey("connectionMode")
@@ -131,6 +134,7 @@ class SettingsRepository(private val context: Context) {
             p[K.thumbSize] = n.thumbSize
             p[K.thumbQuality] = n.thumbQuality
             p[K.videoPreview] = n.videoPreviewShortSide
+            p[K.ultraHdr] = n.ultraHdr
             p[K.systemGallery] = n.showInSystemGallery
             p[K.deleteMode] = n.deleteMode.name
             p[K.connectionMode] = n.connectionMode.name
@@ -170,6 +174,7 @@ class SettingsRepository(private val context: Context) {
             thumbSize = this[K.thumbSize] ?: d.thumbSize,
             thumbQuality = this[K.thumbQuality] ?: d.thumbQuality,
             videoPreviewShortSide = this[K.videoPreview] ?: d.videoPreviewShortSide,
+            ultraHdr = this[K.ultraHdr] ?: d.ultraHdr,
             showInSystemGallery = this[K.systemGallery] ?: d.showInSystemGallery,
             deleteMode = enumOr(this[K.deleteMode], d.deleteMode),
             connectionMode = enumOr(this[K.connectionMode], d.connectionMode),

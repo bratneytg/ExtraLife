@@ -177,6 +177,9 @@ fun SettingsScreen(vm: MainViewModel, onPair: () -> Unit, onActivity: () -> Unit
             SettingsGroup("look", open, ::toggle, Icons.Outlined.Palette, stringResource(R.string.set_appearance),
                 stringResource(lookNameRes(s.look))) {
                 AppearanceSection(vm, s, showTitle = false)
+                SwitchRow(stringResource(R.string.set_ultra_hdr), stringResource(R.string.set_ultra_hdr_desc), s.ultraHdr) { v ->
+                    vm.updateSettings { it.copy(ultraHdr = v) }
+                }
             }
 
             // ---- Reglas ----

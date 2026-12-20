@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -101,6 +102,7 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
     }
     // Versión mostrada por foto: true = copia reducida, false = original
     val reducedChoice = remember { mutableStateMapOf<Long, Boolean>() }
+    val hdrIds = remember { mutableStateMapOf<Long, Boolean>() } // fotos con Ultra HDR detectado
     fun showsReduced(it: MediaItem) = reducedChoice[it.id] ?: (it.uri == null && originals[it.id] == null)
     // Copia reducida: JPEG para fotos; MP4 de calidad reducida para vídeos
     fun reducedFile(it: MediaItem): File? =
@@ -133,6 +135,12 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
     }
     val ctx = LocalContext.current
     val current = items.getOrNull(pager.currentPage) ?: return
+    val viewerSettings by vm.settings.collectAsStateWithLifecycle()
+    val currentHdr = hdrIds[current.id] == true && viewerSettings.ultraHdr
+    androidx.compose.runtime.DisposableEffect(currentHdr) {
+        com.extralife.app.media.UltraHdr.setWindowHdr(ctx, currentHdr)
+        onDispose { com.extralife.app.media.UltraHdr.setWindowHdr(ctx, false) }
+    }
     var dismiss by remember { mutableFloatStateOf(0f) } // 0..1 mientras se arrastra hacia abajo para cerrar
 
     Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 1f - dismiss * .85f)) }) {
@@ -144,7 +152,8 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                 playingUri?.let { VideoPlayer(it, playingStream, onControls = { v -> chrome = v }) }
             } else {
                 ZoomableMedia(item, modelFor(item), onTap = { chrome = !chrome },
-                    onDrag = { dismiss = it }, onDismiss = onBack, onPlay = { play(item) })
+                    onDrag = { dismiss = it }, onDismiss = onBack, onPlay = { play(item) },
+                    onHdr = { hdrIds[item.id] = it })
             }
         }
         AnimatedVisibility(chrome && dismiss == 0f, Modifier.align(Alignment.TopCenter),
@@ -174,6 +183,16 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                             if (wasPlaying) play(current) // sigue reproduciendo la versión elegida
                         }
                     }
+                }
+                if (hdrIds[current.id] == true) {
+                    // Interruptor Ultra HDR, como el de Google Fotos
+                    val on = viewerSettings.ultraHdr
+                    Text(stringResource(R.string.hdr_on),
+                        Modifier.padding(start = 6.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (on) Color.White else Color.White.copy(alpha = .18f))
+                            .clickable { vm.updateSettings { it.copy(ultraHdr = !on) } }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        color = if (on) Color.Black else Color.White, style = MaterialTheme.typography.labelMedium)
                 }
                 StateBadge(current.state, Modifier.padding(start = 8.dp, end = 12.dp))
             }
@@ -305,7 +324,15 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
 @Composable
 private fun ZoomableMedia(
     item: MediaItem, model: Any?, onTap: () -> Unit, onDrag: (Float) -> Unit, onDismiss: () -> Unit, onPlay: () -> Unit,
+    onHdr: (Boolean) -> Unit = {},
 ) {
+    // Ultra HDR: si la foto trae mapa de ganancia se dibuja con él (la ventana activa el modo HDR)
+    val ctx = LocalContext.current
+    var hdrBitmap by remember(model) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    androidx.compose.runtime.LaunchedEffect(model) {
+        hdrBitmap = if (item.mediaType == "image") com.extralife.app.media.UltraHdr.loadIfHdr(ctx, model, 2560) else null
+        onHdr(hdrBitmap != null)
+    }
     val scale = remember(item.id) { Animatable(1f) }
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
     val dragY = remember(item.id) { Animatable(0f) }
@@ -361,7 +388,20 @@ private fun ZoomableMedia(
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (model != null) {
+        val hb = hdrBitmap
+        if (hb != null) {
+            androidx.compose.foundation.Image(
+                remember(hb) { hb.asImageBitmap() }, item.displayName, contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+                    .sharedPhoto(item.id)
+                    .graphicsLayer {
+                        val drag = dragY.value
+                        val shrink = 1f - (drag / (size.height * 2f)).coerceIn(0f, .35f)
+                        scaleX = scale.value * shrink; scaleY = scale.value * shrink
+                        translationX = offset.x; translationY = offset.y + drag
+                    },
+            )
+        } else if (model != null) {
             AsyncImage(
                 model, item.displayName, contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()

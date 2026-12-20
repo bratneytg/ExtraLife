@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.4 (App Android) — 2026-12-20
+- **Deslizador por fechas** en el borde derecho de la galería, como el de Google Fotos: aparece al desplazarse, al arrastrarlo muestra el mes y año, marca los años en la pista y vibra al cambiar de mes
+- **Ultra HDR** (Android 14+): las fotos HDR del Pixel se ven en el visor con su mapa de ganancia y la pantalla en modo HDR (luces y cielos más brillantes). Botón «HDR» en el visor y ajuste en Aspecto
+- El editor **conserva el Ultra HDR** al guardar (el mapa de ganancia sigue el giro y el recorte), así la foto editada se ve igual de bien al subirla a Instagram
+
 ## 0.8.3 (App Android) · PC 0.8.0 — 2026-12-20
 - **Seguro antes de liberar espacio**: el móvil pide al PC (`POST /api/v1/assets/check`) que confirme que cada archivo sigue en su disco con el tamaño correcto. Los que falten no se borran del móvil y vuelven a subirse; sin conexión con el PC no se libera nada
 

@@ -1,5 +1,12 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Deslizador por fechas y Ultra HDR (0.8.4)
+- **Petición**: deslizador lateral asociado a mes/año como Google Fotos; ¿hay Ultra HDR como en Google Fotos? ¿Se puede conservar al editar para subir a Instagram?
+- **Deslizador**: `ui/components/DateScrubber.kt`. La galería calcula el índice de cada cabecera de mes (`TimelineSection`) y el deslizador mapea la posición vertical a un elemento de la cuadrícula (`scrollToItem`). Se muestra al desplazarse, se oculta a los 1,5 s, etiqueta «mes año» bajo el dedo, marcas de año y vibración por mes. Solo captura gestos cuando está visible, para no robar el desplazamiento normal.
+- **Ultra HDR**: `media/UltraHdr.kt`. En Android 14+ `ImageDecoder` conserva el mapa de ganancia; si la foto lo tiene, el visor la dibuja con él (máx. 2560 px) y pone la ventana en `COLOR_MODE_HDR` mientras se ve. Botón «HDR» en el visor y ajuste `ultraHdr` (Aspecto). Las copias reducidas suelen conservarlo también, porque se decodifican con `ImageDecoder`.
+- **Editor**: al guardar, el mapa de ganancia pasa por el mismo `applyGeometry` (si es de un canal se reextrae con `extractAlpha`) y se adjunta al resultado; `Bitmap.compress(JPEG)` escribe entonces un JPEG Ultra HDR. Instagram en Android acepta Ultra HDR: hay que compartir la versión **original** o la editada, no la reducida.
+- Compilado; no instalado (móvil desconectado), sin probar en el dispositivo.
+
 ## 2026-12-20 — Vídeo perdido y verificación antes de liberar (0.8.3)
 - El original de `PXL_20261220_111429830.mp4` **ya no está en el móvil**: se liberó y no está en la papelera. En el móvil solo queda su copia ligera (1,7 MB, creada a las 12:29 a partir del original local), que se ha guardado en `C:\ExtraLife\Recuperado\PXL_20261220_111429830 (versión reducida).mp4`.
 - Cronología en el PC: archivado a las 12:15:56 y desaparecido antes de las 13:00 (primer FileNotFound).

@@ -67,8 +67,13 @@ class EditIo(private val context: Context, private val io: MediaIo, private val 
         val full = decode(src, 0)
         onProgress(0.15f)
         val geo = ImagePipeline.applyGeometry(full, edit.geometry)
+        // Ultra HDR: el mapa de ganancia sigue el mismo giro y recorte que la foto
+        if (geo !== full) com.extralife.app.media.UltraHdr.carryGainmap(full, geo) { ImagePipeline.applyGeometry(it, edit.geometry) }
         if (geo !== full) full.recycle()
-        val out = if (geo.isMutable) geo else geo.copy(Bitmap.Config.ARGB_8888, true).also { geo.recycle() }
+        val out = if (geo.isMutable) geo else geo.copy(Bitmap.Config.ARGB_8888, true).also {
+            com.extralife.app.media.UltraHdr.carryGainmap(geo, it) { g -> g }
+            geo.recycle()
+        }
         if (!edit.adjust.isIdentity) ImagePipeline.colorInPlace(out, edit.adjust) { onProgress(0.15f + it * 0.7f) }
 
         restorer.requireSpace(out.width.toLong() * out.height / 2)

@@ -370,4 +370,7 @@
         <item quantity="one">%1$d archivo no estaba en el PC: no se ha borrado del móvil y se vuelve a subir</item>
         <item quantity="other">%1$d archivos no estaban en el PC: no se han borrado del móvil y se vuelven a subir</item>
     </plurals>
+    <string name="set_ultra_hdr">Ultra HDR</string>
+    <string name="set_ultra_hdr_desc">Las fotos HDR del Pixel se ven con sus luces y brillos reales en el visor (Android 14+). Al editarlas se conserva el HDR, también para Instagram.</string>
+    <string name="hdr_on">HDR</string>
 </resources>

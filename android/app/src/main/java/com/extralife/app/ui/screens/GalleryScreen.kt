@@ -121,6 +121,13 @@ fun GalleryScreen(
     val grouped = remember(items) {
         items.groupBy { Instant.ofEpochMilli(it.dateTaken).atZone(ZoneId.systemDefault()).toLocalDate().withDayOfMonth(1) }
     }
+    // Índice de cada cabecera de mes en la cuadrícula (0 = carpetas, 1 = tarjetas) para el deslizador por fechas
+    val sections = remember(grouped) {
+        var i = 2
+        grouped.map { (month, list) -> com.extralife.app.ui.components.TimelineSection(i, month).also { i += 1 + list.size } }
+    }
+    val totalGridItems = 2 + (if (items.isEmpty()) 1 else 0) + grouped.values.sumOf { 1 + it.size }
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         AuroraBackground(Modifier.fillMaxWidth().height(320.dp), intensity = .55f)
@@ -158,9 +165,11 @@ fun GalleryScreen(
                 scrollBehavior = scroll,
             )
 
+            Box(Modifier.fillMaxSize()) {
             LazyVerticalGrid(
                 GridCells.Adaptive(108.dp),
                 Modifier.fillMaxSize(),
+                state = gridState,
                 contentPadding = PaddingValues(start = if (look.gridSpacing > 2.dp) 6.dp else 0.dp,
                     end = if (look.gridSpacing > 2.dp) 6.dp else 0.dp, bottom = bottom),
                 horizontalArrangement = Arrangement.spacedBy(look.gridSpacing),
@@ -250,6 +259,9 @@ fun GalleryScreen(
                         )
                     }
                 }
+            }
+            com.extralife.app.ui.components.DateScrubber(gridState, sections, totalGridItems,
+                Modifier.align(Alignment.TopEnd).padding(bottom = bottom))
             }
         }
     }

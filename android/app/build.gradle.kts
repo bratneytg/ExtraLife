@@ -15,8 +15,8 @@ android {
         // Android 11+: solicitudes de borrado/papelera de MediaStore y RELATIVE_PATH.
         minSdk = 30
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.8.3"
+        versionCode = 18
+        versionName = "0.8.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
