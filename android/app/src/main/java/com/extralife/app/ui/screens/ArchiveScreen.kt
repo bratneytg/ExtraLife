@@ -289,6 +289,17 @@ fun FreeSpaceScreen(vm: MainViewModel, onBack: () -> Unit) {
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.free_summary, list.size, bytes(list.sumOf { it.size })), style = MaterialTheme.typography.titleMedium)
+            // Qué hacer con los originales: papelera (30 días para deshacer) o borrarlos directamente
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(com.extralife.app.data.settings.DeleteMode.TRASH to R.string.delete_trash,
+                    com.extralife.app.data.settings.DeleteMode.DELETE to R.string.delete_permanent).forEachIndexed { i, (m, label) ->
+                    SegmentedButton(
+                        selected = s.deleteMode == m, enabled = remaining.isEmpty(),
+                        onClick = { vm.updateSettings { it.copy(deleteMode = m) } },
+                        shape = SegmentedButtonDefaults.itemShape(i, 2),
+                    ) { Text(stringResource(label)) }
+                }
+            }
             Text(stringResource(if (s.deleteMode.name == "TRASH") R.string.free_trash_desc else R.string.free_delete_desc),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val batches = (list.size + MainViewModel.DELETE_BATCH - 1) / MainViewModel.DELETE_BATCH

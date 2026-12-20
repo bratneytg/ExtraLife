@@ -213,9 +213,11 @@ fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
             SnackbarHost(snackbar)
             AnimatedVisibility(onTab && pending > 0,
                 enter = fadeIn() + slideInVertically(Motion.bouncy()) { it }, exit = fadeOut() + slideOutVertically { it }) {
-                TransferPill(stringResource(R.string.transfer_pill, pending), onClick = {
+                val paused = settings.transfersPaused
+                TransferPill(stringResource(if (paused) R.string.transfer_pill_paused else R.string.transfer_pill, pending), onClick = {
                     nav.navigate("archive") { popUpTo("gallery"); launchSingleTop = true }
-                }, Modifier.padding(bottom = 4.dp))
+                }, Modifier.padding(bottom = 4.dp), paused = paused,
+                    onTogglePause = { if (paused) vm.resumeTransfers() else vm.pauseTransfers() })
             }
             AnimatedVisibility(onTab,
                 enter = fadeIn(tween(Motion.DURATION)) + slideInVertically(tween(Motion.DURATION, easing = Motion.EmphasizedDecelerate)) { it },

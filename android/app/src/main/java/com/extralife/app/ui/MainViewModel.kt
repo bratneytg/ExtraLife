@@ -334,6 +334,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelTransfers() = Transfers.cancel(getApplication())
+    /** Pausa la migración sin perder la cola; «Reanudar» sigue donde se quedó. */
+    fun pauseTransfers() = Transfers.pause(getApplication())
+    fun resumeTransfers() = Transfers.resume(getApplication())
 
     // ---------------- Sugerencia de conectar el PC ----------------
 

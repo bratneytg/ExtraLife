@@ -336,4 +336,16 @@
     <string name="set_system_gallery_desc">Las fotos liberadas también aparecen en Google Fotos y en la galería del sistema, con su fecha original, en el álbum Pictures/ExtraLife. Son las copias ligeras: el original sigue en el PC. Si restauras una foto, su copia se quita sola. Ojo: si Google Fotos tiene activada la copia de seguridad, también las subirá.</string>
     <string name="free_batches">Android solo permite %2$d por vez: se hará en %1$d tandas y te pedirá confirmar cada una.</string>
     <string name="free_progress">Liberados %1$d de %2$d…</string>
+    <!-- Pausa de transferencias -->
+    <string name="pause">Pausar</string>
+    <string name="resume">Reanudar</string>
+    <string name="paused_reason">En pausa</string>
+    <string name="paused_title">Transferencia en pausa</string>
+    <plurals name="paused_text">
+        <item quantity="one">%1$d archivo pendiente. Toca Reanudar para seguir donde se quedó.</item>
+        <item quantity="other">%1$d archivos pendientes. Toca Reanudar para seguir donde se quedó.</item>
+    </plurals>
+    <string name="transfer_pill_paused">En pausa · %1$d pendientes</string>
+    <string name="set_pause">Pausar transferencias</string>
+    <string name="set_pause_desc">Detiene la subida (o restauración) en curso sin perder la cola: lo ya enviado queda en el PC y el archivo a medias sigue desde el último trozo al reanudar.</string>
 </resources>

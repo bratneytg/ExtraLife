@@ -18,6 +18,7 @@ object Notifications {
     const val ID_PROGRESS = 1001
     const val ID_READY = 1002
     const val ID_ERROR = 1003
+    const val ID_PAUSED = 1004
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -46,9 +47,28 @@ object Notifications {
             .setContentIntent(openApp(context))
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .addAction(0, context.getString(R.string.pause), PendingIntent.getBroadcast(
+                context, 8, Intent(context, PauseTransferReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
             .addAction(0, context.getString(R.string.stop), PendingIntent.getBroadcast(
                 context, 7, Intent(context, CancelTransferReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
             .build()
+
+    /** Aviso fijo de «en pausa» con botón Reanudar, para no olvidar una migración a medias. */
+    fun paused(context: Context, pending: Int) {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val n = NotificationCompat.Builder(context, CH_STATUS)
+            .setSmallIcon(R.drawable.ic_stat_upload)
+            .setContentTitle(context.getString(R.string.paused_title))
+            .setContentText(context.resources.getQuantityString(R.plurals.paused_text, pending, pending))
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openApp(context, "archive"))
+            .addAction(0, context.getString(R.string.resume), PendingIntent.getBroadcast(
+                context, 9, Intent(context, PauseTransferReceiver::class.java).putExtra(PauseTransferReceiver.EXTRA_RESUME, true),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .build()
+        androidx.core.app.NotificationManagerCompat.from(context).notify(ID_PAUSED, n)
+    }
 
     fun post(context: Context, id: Int, title: String, text: String, route: String = "gallery") {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return

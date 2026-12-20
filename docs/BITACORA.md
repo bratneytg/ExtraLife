@@ -1,5 +1,19 @@
 # Bitácora de desarrollo
 
+## 2026-12-20 — Pausar la migración y papelera o borrado al liberar (0.7.2)
+### Petición
+Un botón para pausar la subida durante una migración grande. Al liberar espacio, poder elegir entre enviar las fotos a la papelera o borrarlas directamente.
+
+### Hecho
+- **Pausa** (`AppSettings.transfersPaused`, persistente):
+  - `Transfers.pause` cancela el trabajo del sistema y el de WorkManager, pero conserva la cola en Room.
+  - `TransferRunner` comprueba la pausa entre archivos.
+  - `Transfers.start`, `UploadWorker` y la reanudación al abrir la app la respetan.
+  - `Transfers.resume` quita la pausa y vuelve a lanzar la transferencia.
+  - Controles: botón ⏸/▶ en `TransferPill`, acción «Pausar» en la notificación de progreso, notificación «Transferencia en pausa» con «Reanudar» (`PauseTransferReceiver`) e interruptor en Ajustes → Transferencias.
+- **Liberar espacio**: selector segmentado Papelera / Eliminar definitivamente en la propia pantalla. Ya existía en Ajustes; es el mismo ajuste `deleteMode`.
+- Compilada la 0.7.1 de otro chat junto con esto: ✅ `assembleRelease testDebugUnitTest`.
+
 ## 2026-12-20 — Puesta al día tras cambios hechos en otros chats
 ### Petición
 Leer la bitácora y el changelog, actualizar la información y la estructura con lo hecho en otros chats (0.6.0 y 0.7.0).

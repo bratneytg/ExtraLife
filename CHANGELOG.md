@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 — 2026-12-20 (App Android)
+- **Pausar y reanudar** las transferencias sin perder la cola: botón en la píldora «Transfiriendo», acción «Pausar» en la notificación de progreso, aviso con «Reanudar» mientras está en pausa e interruptor en Ajustes → Transferencias. El archivo a medias sigue desde el último trozo confirmado
+- **Liberar espacio**: elegir en la misma pantalla entre «Mover a la papelera» y «Eliminar definitivamente»
+
 ## 0.7.1 — 2026-12-20 (App Android)
 - Liberar espacio por tandas de 1000 (Android limita a 2000 URI por solicitud y la app se cerraba con selecciones grandes); una confirmación del sistema por tanda, con progreso, y aviso en lugar de cierre si Android rechaza la solicitud
 

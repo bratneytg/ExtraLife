@@ -1,5 +1,7 @@
 package com.extralife.app.ui.components
 
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -250,7 +252,7 @@ private fun TabBar(items: List<NavItem>, current: String?, onSelect: (String) ->
 
 /** Píldora de transferencia en curso, con anillo de degradado que gira. */
 @Composable
-fun TransferPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TransferPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, paused: Boolean = false, onTogglePause: (() -> Unit)? = null) {
     val t = rememberInfiniteTransition(label = "pill")
     val rot by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "rot")
     val accent = LocalLook.current.accent
@@ -260,10 +262,19 @@ fun TransferPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .clickable(onClick = onClick)
-            .padding(start = 10.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 10.dp, end = if (onTogglePause != null) 6.dp else 18.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Canvas(Modifier.size(24.dp)) {
+            if (paused) {
+                // En pausa: dos barras quietas en lugar del arco que gira
+                val w = 3.dp.toPx(); val h = size.height * .55f; val top = (size.height - h) / 2
+                drawRoundRect(accent, androidx.compose.ui.geometry.Offset(size.width * .3f, top), androidx.compose.ui.geometry.Size(w, h),
+                    androidx.compose.ui.geometry.CornerRadius(w / 2))
+                drawRoundRect(accent, androidx.compose.ui.geometry.Offset(size.width * .6f, top), androidx.compose.ui.geometry.Size(w, h),
+                    androidx.compose.ui.geometry.CornerRadius(w / 2))
+                return@Canvas
+            }
             rotate(rot) {
                 drawArc(Brush.sweepGradient(listOf(Color.Transparent, accent, accent)), 0f, 300f, false,
                     style = Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
@@ -272,6 +283,16 @@ fun TransferPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
         Spacer(Modifier.width(10.dp))
         AnimatedContent(text, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) }, label = "pillText") {
             Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        }
+        if (onTogglePause != null) {
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.size(36.dp).clip(CircleShape).background(accent.copy(alpha = .15f)).clickable(onClick = onTogglePause),
+                contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(
+                    if (paused) androidx.compose.material.icons.Icons.Filled.PlayArrow else androidx.compose.material.icons.Icons.Filled.Pause,
+                    contentDescription = androidx.compose.ui.res.stringResource(if (paused) com.extralife.app.R.string.resume else com.extralife.app.R.string.pause),
+                    tint = accent, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }

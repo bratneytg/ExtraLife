@@ -292,8 +292,12 @@ fun SettingsScreen(vm: MainViewModel, onPair: () -> Unit, onActivity: () -> Unit
                 unrestricted = vm.backgroundUnrestricted(); onPauseOrDispose { }
             }
             SettingsGroup("transfer", open, ::toggle, Icons.Outlined.Speed, stringResource(R.string.set_transfers),
+                (if (s.transfersPaused) stringResource(R.string.paused_reason) + " · " else "") +
                 (if (s.bandwidthKBps == 0) stringResource(R.string.unlimited) else "${s.bandwidthKBps} KB/s") +
                     if (!unrestricted) " · " + stringResource(R.string.background_limited) else "") {
+                SwitchRow(stringResource(R.string.set_pause), stringResource(R.string.set_pause_desc), s.transfersPaused) { v ->
+                    if (v) vm.pauseTransfers() else vm.resumeTransfers()
+                }
                 Text(stringResource(R.string.set_bandwidth) + ": " +
                     (if (s.bandwidthKBps == 0) stringResource(R.string.unlimited) else "${s.bandwidthKBps} KB/s"), Modifier.padding(horizontal = 16.dp))
                 Slider(s.bandwidthKBps.toFloat(), { v -> vm.updateSettings { it.copy(bandwidthKBps = (v.toInt() / 256) * 256) } },

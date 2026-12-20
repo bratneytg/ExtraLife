@@ -42,6 +42,7 @@ object Transfers {
         val g = (context.applicationContext as ExtraLifeApp).graph
         g.scope.launch {
             val s = g.settings.current()
+            if (s.transfersPaused) return@launch // en pausa: la cola espera a «Reanudar»
             val usb = s.connectionMode == ConnectionMode.USB
             // Por cable el tráfico no usa ninguna red; aun así el trabajo del sistema necesita «alguna» red
             // disponible. Si no hay ninguna (modo avión), se usa WorkManager sin condición de red.
@@ -82,6 +83,34 @@ object Transfers {
 
     private fun hasAnyNetwork(context: Context) =
         context.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork != null
+
+    /**
+     * Pausa: detiene la transferencia en curso pero CONSERVA la cola. Lo ya verificado queda en el PC y el archivo
+     * a medias se reanuda desde el último trozo confirmado al reanudar.
+     */
+    fun pause(context: Context) {
+        val g = (context.applicationContext as ExtraLifeApp).graph
+        g.scope.launch {
+            g.settings.update { it.copy(transfersPaused = true) }
+            context.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+            WorkManager.getInstance(context).cancelUniqueWork(WorkScheduler.UPLOAD)
+            NotificationManagerCompat.from(context).cancel(Notifications.ID_PROGRESS)
+            val left = g.db.media().pendingTransfers()
+            g.engine.log("PAUSE", "Transferencias en pausa ($left pendientes)")
+            Notifications.paused(context, left)
+        }
+    }
+
+    /** Quita la pausa y continúa con la cola. */
+    fun resume(context: Context) {
+        val g = (context.applicationContext as ExtraLifeApp).graph
+        g.scope.launch {
+            g.settings.update { it.copy(transfersPaused = false) }
+            NotificationManagerCompat.from(context).cancel(Notifications.ID_PAUSED)
+            g.engine.log("RESUME", "Transferencias reanudadas")
+            start(context, userInitiated = true)
+        }
+    }
 
     /** Detiene la transferencia y vacía las colas (lo ya verificado se conserva). */
     fun cancel(context: Context) {
@@ -129,7 +158,7 @@ class TransferJobService : JobService() {
                     // Red caída: que el sistema lo reintente cuando vuelva. Espacio/pausa: avisar y parar.
                     val spaceOrPause = reason.contains("espacio", true) || reason.contains("pausa", true)
                     reschedule = !spaceOrPause
-                    Notifications.post(this@TransferJobService, Notifications.ID_ERROR, getString(R.string.notif_stopped_title), reason)
+                    if (reason != getString(R.string.paused_reason)) Notifications.post(this@TransferJobService, Notifications.ID_ERROR, getString(R.string.notif_stopped_title), reason)
                 }
             } catch (e: IOException) {
                 reschedule = true
@@ -154,6 +183,17 @@ class TransferJobService : JobService() {
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
+    }
+}
+
+/** Acciones «Pausar» y «Reanudar» de las notificaciones. */
+class PauseTransferReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_RESUME, false)) Transfers.resume(context) else Transfers.pause(context)
+    }
+
+    companion object {
+        const val EXTRA_RESUME = "resume"
     }
 }
 

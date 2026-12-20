@@ -129,6 +129,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val g = (applicationContext as ExtraLifeApp).graph
         val s = g.settings.current()
         val user = inputData.getBoolean(KEY_USER, false)
+        if (s.transfersPaused) return Result.success() // en pausa: la cola se conserva
         if (!user && !ArchiveRules.inWindow(s, LocalTime.now().hour)) {
             g.engine.log("UPLOAD", "Fuera de la franja horaria permitida; se reintentará más tarde")
             return Result.retry()
@@ -150,6 +151,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             return Result.retry()
         }
         outcome.stoppedReason?.let { reason ->
+            if (reason == applicationContext.getString(R.string.paused_reason)) return Result.success()
             Notifications.post(applicationContext, Notifications.ID_ERROR, applicationContext.getString(R.string.notif_stopped_title), reason)
             return if (reason.contains("espacio", ignoreCase = true) || reason.contains("pausa", ignoreCase = true)) Result.success() else Result.retry()
         }

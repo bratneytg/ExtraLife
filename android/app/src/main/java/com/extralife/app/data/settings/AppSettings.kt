@@ -61,6 +61,8 @@ data class AppSettings(
     val darkMode: String = "SYSTEM",
     // Datos móviles para las transferencias que inicia el usuario (el automático usa «Solo con Wi-Fi»)
     val allowMobileData: Boolean = true,
+    // Pausa de las transferencias (migración grande): la cola se conserva y se reanuda al quitar la pausa
+    val transfersPaused: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -97,6 +99,7 @@ class SettingsRepository(private val context: Context) {
         val look = stringPreferencesKey("look")
         val darkMode = stringPreferencesKey("darkMode")
         val mobileData = booleanPreferencesKey("allowMobileData")
+        val paused = booleanPreferencesKey("transfersPaused")
     }
 
     val flow: Flow<AppSettings> = context.dataStore.data.map { it.toSettings() }
@@ -135,6 +138,7 @@ class SettingsRepository(private val context: Context) {
             p[K.look] = n.look
             p[K.darkMode] = n.darkMode
             p[K.mobileData] = n.allowMobileData
+            p[K.paused] = n.transfersPaused
         }
     }
 
@@ -172,6 +176,7 @@ class SettingsRepository(private val context: Context) {
             look = this[K.look] ?: d.look,
             darkMode = this[K.darkMode] ?: d.darkMode,
             allowMobileData = this[K.mobileData] ?: d.allowMobileData,
+            transfersPaused = this[K.paused] ?: d.transfersPaused,
         )
     }
 
