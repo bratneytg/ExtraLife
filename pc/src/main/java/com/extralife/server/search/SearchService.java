@@ -356,6 +356,15 @@ public class SearchService {
         return o;
     }
 
+    /** Vector CLIP ya calculado de un archivo (null si aún no se ha analizado). */
+    public float[] vector(long assetId) {
+        return vectors.get(assetId);
+    }
+
+    public boolean textReady() {
+        return text != null;
+    }
+
     // ---------------------------------------------------------------- búsqueda
 
     /**

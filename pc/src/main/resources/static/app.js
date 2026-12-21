@@ -256,6 +256,67 @@ const views = {
     every(4000, () => { if (location.hash === '#/usb' && !document.activeElement.matches('input')) route(true); });
   },
 
+  async '/reels'() {
+    const r = await api('/reels');
+    const st = r.status || {};
+    const years = r.years.length ? r.years : [new Date().getFullYear()];
+    const keep = window._reelForm || { year: years[0], seconds: 30, prompt: '', useAi: r.hasAiKey, music: !!r.music };
+    $view.innerHTML = `
+      <h1>Reels del año</h1>
+      <p class="muted">Un vídeo vertical (9:16, como los reels de Instagram) con lo mejor del año: sobre todo fragmentos de vídeo,
+        tus favoritos, personas y lugares distintos, con tarjetas de título y de estación creadas en el PC.
+        Todo se elige y se monta en este ordenador; la IA es opcional y solo recibe unas palabras por momento, nunca fotos.</p>
+      <div class="card stack">
+        <div class="setting"><div>Año</div>
+          <select id="rYear">${years.map(y => `<option ${y == keep.year ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
+        <div class="setting"><div>Duración</div>
+          <div class="actions">${[15, 30, 60, 90].map(s => `<label class="chip"><input type="radio" name="rSec" value="${s}" ${s == keep.seconds ? 'checked' : ''}> ${s} s</label>`).join('')}</div></div>
+        <div class="setting"><div>Indicación (opcional)<div class="muted">Por ejemplo: «solo viajes y playa», «momentos con amigos», «tono nostálgico».
+          Sin indicación se usa la versión por defecto: lo mejor y más variado del año.</div></div>
+          <textarea id="rPrompt" rows="2" style="min-width:320px" placeholder="Lo mejor del año">${esc(keep.prompt)}</textarea></div>
+        <div class="setting"><div>Guion con IA<div class="muted">${r.hasAiKey ? `Modelo ${esc(r.aiModel)}. Elige y titula los momentos con unos cientos de tokens.` : 'Añade una clave abajo para activarlo.'}</div></div>
+          <label class="switch"><input type="checkbox" id="rAi" ${keep.useAi && r.hasAiKey ? 'checked' : ''} ${r.hasAiKey ? '' : 'disabled'}><span></span></label></div>
+        <div class="setting"><div>Música<div class="muted">${r.music ? esc(r.music) : 'Sin música: se oye el sonido de los vídeos. Elige un archivo abajo.'}</div></div>
+          <label class="switch"><input type="checkbox" id="rMusic" ${keep.music && r.music ? 'checked' : ''} ${r.music ? '' : 'disabled'}><span></span></label></div>
+        <div class="actions"><button class="primary" id="rGo" ${st.running ? 'disabled' : ''}>🎬 Crear reel</button></div>
+        ${st.running ? `<div><b>${esc(st.step || '')}</b><div class="bar"><span style="width:${(st.progress * 100).toFixed(0)}%"></span></div></div>` : ''}
+        ${st.error ? `<span class="badge danger">${esc(st.error)}</span>` : ''}
+        ${st.aiNote ? `<div class="muted">${esc(st.aiNote)}</div>` : ''}
+      </div>
+      <h2>Reels creados</h2>
+      <div class="card">${r.files.length ? `<div class="grid">${r.files.map(f => `
+        <div class="stack"><video src="/admin/api/reels/file/${encodeURIComponent(f.name)}" controls preload="metadata"
+          style="width:100%;max-width:270px;aspect-ratio:9/16;background:#000;border-radius:12px"></video>
+          <div>${esc(f.name)}</div><div class="muted">${bytes(f.size)} · ${date(f.modified)}</div>
+          <div class="actions"><button data-reveal="${esc(f.name)}">Mostrar en la carpeta</button></div></div>`).join('')}</div>`
+        : `<span class="muted">Todavía no hay reels. Se guardan en ${esc(r.folder)}</span>`}</div>
+      <h2>Ajustes</h2>
+      <div class="card">
+        <div class="setting"><div>Clave de la API de Claude (Anthropic)<div class="muted">Opcional. Se guarda solo en este PC y nunca se muestra.
+          ${r.hasAiKey ? '<span class="badge ok">Guardada</span>' : ''}</div></div>
+          <input type="password" id="rKey" placeholder="${r.hasAiKey ? '••••••••' : 'sk-ant-…'}" autocomplete="off"></div>
+        <div class="setting"><div>Modelo</div><input type="text" id="rModel" value="${esc(r.aiModel)}"></div>
+        <div class="setting"><div>Archivo de música (MP3, M4A…)<div class="muted">Ruta completa de una canción tuya con derechos para publicarla.</div></div>
+          <input type="text" id="rMusicPath" value="${esc(r.music || '')}" placeholder="C:\\Users\\…\\Música\\cancion.mp3"></div>
+        <div class="actions" style="margin-top:12px"><button class="primary" id="rSave">${t('Guardar')}</button>
+          ${r.hasAiKey ? '<button id="rClear">Borrar la clave</button>' : ''}</div>
+      </div>`;
+    const form = () => ({ year: +val('rYear'), seconds: +document.querySelector('input[name=rSec]:checked').value,
+      prompt: val('rPrompt'), useAi: chk('rAi'), music: chk('rMusic') });
+    document.getElementById('rGo').onclick = () => guard(async () => {
+      window._reelForm = form(); await api('/reels', { method: 'POST', body: window._reelForm }); route(true);
+    });
+    document.getElementById('rSave').onclick = () => guard(async () => {
+      await api('/reels/settings', { method: 'PUT', body: { aiKey: val('rKey'), aiModel: val('rModel'), music: val('rMusicPath') } });
+      toast(t('Guardado')); route(true);
+    });
+    const clr = document.getElementById('rClear');
+    if (clr) clr.onclick = () => guard(async () => { await api('/reels/settings', { method: 'PUT', body: { clearKey: true } }); route(true); });
+    document.querySelectorAll('[data-reveal]').forEach(b => b.onclick = () => guard(() =>
+      api(`/reels/file/${encodeURIComponent(b.dataset.reveal)}/reveal`, { method: 'POST' })));
+    if (st.running) every(2000, () => { if (location.hash === '#/reels') { window._reelForm = form(); route(true); } });
+  },
+
   async '/actividad'() {
     $view.innerHTML = `<h1>${t('Actividad')}</h1>
       <div class="actions" style="margin-bottom:12px"><a href="/admin/api/logs/export"><button>${t('Exportar registros')}</button></a></div>

@@ -1,5 +1,13 @@
 # Bitácora de desarrollo
 
+## 2026-12-21 — Reels del año en la app de escritorio (PC 0.10.0)
+- **Petición**: crear desde la app de Windows un reel vertical de duración predefinida con lo mejor del año (vídeos sobre todo, favoritos, personas, lugares), con fotogramas generados para enlazar, opción por defecto y modificable con una indicación, usando IA con el mínimo de tokens.
+- **Diseño**: todo lo posible en local. `reel/ReelPlanner` puntúa con favoritos (+3), vídeo (+2), CLIP «buen momento» frente a «captura/documento/meme» y, si hay indicación, su parecido con ella (también en local con el modelo de texto del buscador). Reparte por meses, máx. 2 por día y sin casi-duplicados (coseno > 0,92); ~55 % vídeo. Orden cronológico con tarjetas de estación.
+- `reel/ReelRenderer`: ffmpeg/ffprobe de `org.bytedeco:ffmpeg:7.1-1.5.11:windows-x86_64-gpl` (H.264). Cada fragmento se codifica aparte (fotos: Ken Burns con `zoompan` sobre fondo desenfocado hecho en Java2D; vídeos: trozo al 35 % de su duración con fondo `boxblur` y su sonido; tarjetas dibujadas en Java2D), con fundidos de 0,18 s, y se unen con `concat -c copy`. Todo se normaliza a rango TV / BT.709 (los vídeos del Pixel vienen en rango PC y mezclarlos rompía la vista de algunos decodificadores). Música opcional mezclada al 90 % con el sonido original al 45 %.
+- `reel/ReelAi` (opcional): `com.anthropic:anthropic-java:3.24.0`, modelo configurable (por defecto `claude-opus-5-5`, esfuerzo bajo). Envía solo `id|mes|F/V|★|escenas|P` por momento (~30–50 líneas) y pide JSON con título, ids y ≤4 rótulos. Si falla, se usa la selección local.
+- `reel/ReelService` + `ReelController` (`/admin/api/reels`), salida en `C:\ExtraLife\Reels`. Panel: sección 🎬 Reels (año, duración, indicación, IA, música, reproductor y «Mostrar en la carpeta").
+- **Prueba**: reels de 30 s (por defecto y con «momentos con amigos y viajes») y de 15 s del 2026, montados en ~20 s cada uno; revisados fotograma a fotograma. El guion con IA no se ha probado (no hay clave configurada).
+
 ## 2026-12-21 — Buscador por contenido analizado en el PC (0.9.0)
 - **Petición**: buscar «luna» en la app y que el PC encuentre las fotos de la luna; el análisis en el PC para no gastar datos móviles.
 - **Modelos** (descargados con permiso del usuario, una vez, a `%LOCALAPPDATA%\ExtraLife\models\clip`, ~228 MB):

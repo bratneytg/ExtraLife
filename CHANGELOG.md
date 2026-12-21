@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0 (PC) — 2026-12-21
+- **Reels del año** (panel → Reels): vídeo vertical 1080×1920 de 15, 30, 60 o 90 s con lo mejor del año, montado en el PC con ffmpeg (empaquetado). Prioriza fragmentos de vídeo, favoritos, personas y variedad de días y escenas (CLIP local); descarta capturas y documentos; tarjetas de título, estación y cierre generadas en el PC; fotos con zoom suave sobre fondo desenfocado; música opcional
+- Indicación opcional («momentos con amigos y viajes») que orienta la selección en local
+- **Guion con IA opcional** (Claude, clave guardada solo en el PC): recibe una línea corta por momento (mes, foto/vídeo, favorito, 2 escenas), nunca imágenes; devuelve título, selección y hasta 4 rótulos. Muestra los tokens gastados
+
 ## 0.9.0 (App Android) · 0.9.0 (PC) — 2026-12-21
 - **Buscador por contenido**: escribe «luna», «playa», «perro»… y el PC devuelve las fotos donde aparece. El análisis se hace en el PC con CLIP (modelo de visión + modelo de texto multilingüe, ONNX Runtime, sin conexión); el móvil solo envía el texto y muestra las copias ligeras que ya tiene
 - PC: indexado en segundo plano (miniatura de 512 px → vector de 512), vectores en `%LOCALAPPDATA%\ExtraLife\search`, modelos en `%LOCALAPPDATA%\ExtraLife\models\clip`. Endpoints `GET /api/v1/search`, `GET /admin/api/search`, `GET /admin/api/search/status`

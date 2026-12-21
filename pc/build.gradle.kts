@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.extralife"
-version = "0.9.0"
+version = "0.10.0"
 
 // Compila para Java 21 con cualquier JDK >= 21 (en este PC: JDK 23)
 java {
@@ -27,6 +27,12 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.zxing:javase:3.5.3")
     implementation("com.microsoft.onnxruntime:onnxruntime:1.20.0")
+    // Montaje de vídeo: ffmpeg/ffprobe empaquetados (compilación GPL con H.264), solo Windows x64
+    implementation("org.bytedeco:ffmpeg:7.1-1.5.11")
+    implementation("org.bytedeco:ffmpeg:7.1-1.5.11:windows-x86_64-gpl")
+    implementation("org.bytedeco:javacpp:1.5.11:windows-x86_64")
+    // IA opcional para el guion de los reels (Claude)
+    implementation("com.anthropic:anthropic-java:3.24.0")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
