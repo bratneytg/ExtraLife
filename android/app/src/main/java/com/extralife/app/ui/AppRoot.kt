@@ -170,6 +170,7 @@ fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
                         CompositionLocalProvider(LocalNavScope provides this) {
                             GalleryScreen(vm, access,
                                 onOpen = { nav.navigate("view/$it") },
+                                onSearch = { nav.navigate("search") },
                                 onActivity = { nav.navigate("activity") },
                                 onFree = { nav.navigate("free") },
                                 onConnect = { nav.navigate("pair") },
@@ -185,6 +186,10 @@ fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
                         SettingsScreen(vm, onPair = { nav.navigate("pair") }, onActivity = { nav.navigate("activity") },
                             onPermissions = { permissionLauncher.launch(Permissions.mediaRequest() + Manifest.permission.ACCESS_MEDIA_LOCATION) })
                     }
+                    composable("search") {
+                        com.extralife.app.ui.screens.SearchScreen(vm, onBack = { nav.popBackStack() },
+                            onOpen = { nav.navigate("view/$it?search=true") }, onConnect = { nav.navigate("pair") })
+                    }
                     composable("free") { FreeSpaceScreen(vm, onBack = { nav.popBackStack() }) }
                     composable("activity") { ActivityScreen(vm, onBack = { nav.popBackStack() }) }
                     composable("pair") {
@@ -199,12 +204,14 @@ fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
                         else com.extralife.app.edit.EditorScreen(vm, id, onClose = { nav.popBackStack() })
                     }
                     composable(
-                        "view/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType }),
+                        "view/{id}?search={search}", arguments = listOf(navArgument("id") { type = NavType.LongType },
+                            navArgument("search") { type = NavType.BoolType; defaultValue = false }),
                         enterTransition = { fadeIn(tween(Motion.DURATION)) }, popExitTransition = { fadeOut(tween(Motion.DURATION)) },
                     ) { entry ->
                         CompositionLocalProvider(LocalNavScope provides this) {
                             ViewerScreen(vm, entry.arguments!!.getLong("id"), onBack = { nav.popBackStack() },
-                                onConnect = { nav.navigate("pair") }, onEdit = { id -> nav.navigate("edit/$id") })
+                                onConnect = { nav.navigate("pair") }, onEdit = { id -> nav.navigate("edit/$id") },
+                                fromSearch = entry.arguments!!.getBoolean("search"))
                         }
                     }
                 }

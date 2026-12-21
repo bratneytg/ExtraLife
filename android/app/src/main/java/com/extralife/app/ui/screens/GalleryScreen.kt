@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -92,6 +93,7 @@ fun GalleryScreen(
     vm: MainViewModel,
     access: MediaAccess,
     onOpen: (Long) -> Unit,
+    onSearch: () -> Unit,
     onActivity: () -> Unit,
     onFree: () -> Unit,
     onConnect: () -> Unit,
@@ -154,6 +156,7 @@ fun GalleryScreen(
                             Text(stringResource(R.string.archive_selected))
                         }
                     } else {
+                        IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, stringResource(R.string.search)) }
                         IconButton(onClick = { vm.scanNowInApp(userRequested = true) }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.scan_now)) }
                         IconButton(onClick = onActivity) { Icon(Icons.AutoMirrored.Outlined.ListAlt, stringResource(R.string.activity)) }
                     }

@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.extralife"
-version = "0.8.0"
+version = "0.9.0"
 
 // Compila para Java 21 con cualquier JDK >= 21 (en este PC: JDK 23)
 java {
@@ -26,6 +26,7 @@ dependencies {
     implementation("org.bouncycastle:bcpkix-jdk18on:1.80")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.zxing:javase:3.5.3")
+    implementation("com.microsoft.onnxruntime:onnxruntime:1.20.0")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

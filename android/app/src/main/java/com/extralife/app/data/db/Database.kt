@@ -140,6 +140,9 @@ interface MediaDao {
     @Query("SELECT * FROM media_item WHERE remoteAssetId = :assetId LIMIT 1")
     suspend fun byRemoteAsset(assetId: Long): MediaItem?
 
+    @Query("SELECT * FROM media_item WHERE remoteAssetId IN (:ids)")
+    suspend fun byRemoteAssets(ids: List<Long>): List<MediaItem>
+
     @Query("SELECT relativePath, COUNT(*) AS count, SUM(size) AS bytes FROM media_item GROUP BY relativePath ORDER BY relativePath")
     fun folders(): Flow<List<FolderCount>>
 

@@ -1,5 +1,17 @@
 # Bitácora de desarrollo
 
+## 2026-12-21 — Buscador por contenido analizado en el PC (0.9.0)
+- **Petición**: buscar «luna» en la app y que el PC encuentre las fotos de la luna; el análisis en el PC para no gastar datos móviles.
+- **Modelos** (descargados con permiso del usuario, una vez, a `%LOCALAPPDATA%\ExtraLife\models\clip`, ~228 MB):
+  - `vision.onnx` ← `Xenova/clip-vit-base-patch32/onnx/vision_model_quantized.onnx` (89 MB): foto → vector 512 (`image_embeds`).
+  - `text.onnx` ← `sentence-transformers/clip-ViT-B-32-multilingual-v1/onnx/model_quint8_avx2.onnx` (135 MB): texto en español → `last_hidden_state`.
+  - `tokenizer.json` y `dense.safetensors` (capa 768→512 sin sesgo) del mismo repositorio.
+- **PC** (`search/`): `WordPieceTokenizer` (BERT multilingüe sin dependencias), `SearchService` (hilo de baja prioridad que analiza la miniatura de 512 px de cada foto o fotograma de vídeo, más recientes primero; vectores en un archivo binario `search/clip-v1.bin` que se carga en memoria, ~50 MB para 25 000 fotos) y `SearchController`. El resultado son las fotos con puntuación ≥ máx(0,18; mejor − 0,05). Dependencia nueva: `com.microsoft.onnxruntime:onnxruntime:1.20.0`.
+- **Prueba en el PC**: «perro», «playa» y «comida» devolvieron fotos correctas con ~800 fotos indexadas. Ritmo ~7 fotos/s (incluye generar miniaturas): ~1 h para todo el archivo.
+- **App**: `SearchScreen` (campo, sugerencias, progreso), `ApiClient.search`, `MainViewModel.runSearch` (traduce ids del PC a elementos locales por `remoteAssetId`), ruta `view/{id}?search=true` para que el visor recorra los resultados.
+- Si faltan los modelos, el PC sigue funcionando y la búsqueda responde 503 con el motivo.
+- Instalado PC 0.9.0 y app 0.9.0; no probado aún en el móvil.
+
 ## 2026-12-20 — Deslizador por fechas y Ultra HDR (0.8.4)
 - **Petición**: deslizador lateral asociado a mes/año como Google Fotos; ¿hay Ultra HDR como en Google Fotos? ¿Se puede conservar al editar para subir a Instagram?
 - **Deslizador**: `ui/components/DateScrubber.kt`. La galería calcula el índice de cada cabecera de mes (`TimelineSection`) y el deslizador mapea la posición vertical a un elemento de la cuadrícula (`scrollToItem`). Se muestra al desplazarse, se oculta a los 1,5 s, etiqueta «mes año» bajo el dedo, marcas de año y vibración por mes. Solo captura gestos cuando está visible, para no robar el desplazamiento normal.

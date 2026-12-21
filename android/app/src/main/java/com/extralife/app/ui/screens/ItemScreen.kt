@@ -85,8 +85,12 @@ import java.io.File
 /** Visor a pantalla completa: deslizar entre fotos, pellizcar o doble toque para ampliar, tocar para ocultar controles. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect: () -> Unit, onEdit: (Long) -> Unit = {}) {
-    val items by vm.items.collectAsStateWithLifecycle()
+fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect: () -> Unit, onEdit: (Long) -> Unit = {},
+                 fromSearch: Boolean = false) {
+    val galleryItems by vm.items.collectAsStateWithLifecycle()
+    val searchState by vm.search.collectAsStateWithLifecycle()
+    // Desde el buscador, el visor pasa de un resultado a otro
+    val items = if (fromSearch) searchState.results else galleryItems
     val pairing by vm.pairing.collectAsStateWithLifecycle()
     if (items.isEmpty()) return
     val startIndex = remember(items.size) { items.indexOfFirst { it.id == startId }.coerceAtLeast(0) }

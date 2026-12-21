@@ -225,6 +225,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * con el tamaño correcto. Los que falten NO se borran y vuelven a la cola de subida. Sin conexión con el PC
      * se lanza una excepción y no se libera nada.
      */
+    // ---- Búsqueda por contenido (el PC analiza las fotos; el móvil solo envía el texto) ----
+    data class SearchState(
+        val query: String = "", val loading: Boolean = false, val results: List<MediaItem> = emptyList(),
+        val error: String? = null, val indexed: Long = 0, val total: Long = 0, val searched: Boolean = false,
+    )
+    val search = MutableStateFlow(SearchState())
+    private var searchJob: kotlinx.coroutines.Job? = null
+
+    fun runSearch(q: String) {
+        val query = q.trim()
+        if (query.isEmpty()) return
+        searchJob?.cancel()
+        search.value = search.value.copy(query = query, loading = true, error = null)
+        searchJob = viewModelScope.launch {
+            runCatching {
+                val res = g.api.search(query)
+                val order = res.hits.withIndex().associate { (i, h) -> h.assetId to i }
+                val local = res.hits.map { it.assetId }.chunked(500).flatMap { dao.byRemoteAssets(it) }
+                    .distinctBy { it.remoteAssetId }.sortedBy { order[it.remoteAssetId] }
+                search.value = SearchState(query, false, local, null, res.status.indexed, res.status.total, true)
+            }.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                search.value = search.value.copy(loading = false, searched = true, results = emptyList(),
+                    error = e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun clearSearch() { searchJob?.cancel(); search.value = SearchState() }
+
     suspend fun verifyOnPc(batch: List<MediaItem>): List<MediaItem> {
         val ids = batch.mapNotNull { it.remoteAssetId }
         val missing = HashSet<Long>()

@@ -373,4 +373,12 @@
     <string name="set_ultra_hdr">Ultra HDR</string>
     <string name="set_ultra_hdr_desc">Las fotos HDR del Pixel se ven con sus luces y brillos reales en el visor (Android 14+). Al editarlas se conserva el HDR, también para Instagram.</string>
     <string name="hdr_on">HDR</string>
+    <string name="search">Buscar</string>
+    <string name="search_hint">Busca en tus fotos: luna, playa, perro…</string>
+    <string name="search_desc">Tu PC analiza las fotos y busca por lo que aparece en ellas. Desde el móvil solo se envía el texto.</string>
+    <string name="search_none">No hay fotos que encajen con «%1$s».</string>
+    <string name="search_count">%1$d fotos para «%2$s»</string>
+    <string name="search_progress">El PC ha analizado %1$d de %2$d fotos; los resultados irán mejorando.</string>
+    <string name="search_needs_pc">Para buscar hace falta conectar el móvil con el PC.</string>
+    <string name="search_suggestions">luna|playa|perro|atardecer|comida|montaña|nieve|coche|documentos|capturas de pantalla</string>
 </resources>

@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -259,6 +260,21 @@ class ApiClient(private val pairingProvider: () -> Pairing?, private val modePro
     suspend fun missingOnPc(ids: List<Long>): List<Long> = withContext(Dispatchers.IO) {
         val body = json.encodeToString(CheckRequest(ids)).toRequestBody(jsonType)
         parse<CheckResponse>(call { Request.Builder().url("$it/api/v1/assets/check").post(body) }).missing
+    }
+
+    @kotlinx.serialization.Serializable
+    data class SearchHit(val assetId: Long, val score: Float)
+    @kotlinx.serialization.Serializable
+    data class SearchStatus(val ready: Boolean = false, val indexed: Long = 0, val total: Long = 0, val indexing: Boolean = false)
+    @kotlinx.serialization.Serializable
+    data class SearchResponse(val query: String, val hits: List<SearchHit>, val status: SearchStatus)
+
+    /** Búsqueda por contenido: solo viaja el texto; el análisis de las fotos se hace en el PC. */
+    suspend fun search(q: String): SearchResponse = withContext(Dispatchers.IO) {
+        parse(call { base ->
+            Request.Builder().url(base.toHttpUrl().newBuilder().addPathSegments("api/v1/search")
+                .addQueryParameter("q", q).addQueryParameter("limit", "300").build())
+        })
     }
 
     /** Para reproducir un original del PC sin descargarlo: cliente con huella fijada, URL y token. */

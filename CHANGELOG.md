@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 (App Android) · 0.9.0 (PC) — 2026-12-21
+- **Buscador por contenido**: escribe «luna», «playa», «perro»… y el PC devuelve las fotos donde aparece. El análisis se hace en el PC con CLIP (modelo de visión + modelo de texto multilingüe, ONNX Runtime, sin conexión); el móvil solo envía el texto y muestra las copias ligeras que ya tiene
+- PC: indexado en segundo plano (miniatura de 512 px → vector de 512), vectores en `%LOCALAPPDATA%\ExtraLife\search`, modelos en `%LOCALAPPDATA%\ExtraLife\models\clip`. Endpoints `GET /api/v1/search`, `GET /admin/api/search`, `GET /admin/api/search/status`
+- App: botón de búsqueda en la galería, sugerencias, progreso del análisis y visor que pasa entre resultados
+
 ## 0.8.4 (App Android) — 2026-12-20
 - **Deslizador por fechas** en el borde derecho de la galería, como el de Google Fotos: aparece al desplazarse, al arrastrarlo muestra el mes y año, marca los años en la pista y vibra al cambiar de mes
 - **Ultra HDR** (Android 14+): las fotos HDR del Pixel se ven en el visor con su mapa de ganancia y la pantalla en modo HDR (luces y cielos más brillantes). Botón «HDR» en el visor y ajuste en Aspecto
