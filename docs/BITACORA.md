@@ -1,5 +1,11 @@
 # Bitácora de desarrollo
 
+## 2026-12-21 — Arreglo: la clave de IA de los reels no se guardaba (PC 0.10.1)
+- **Síntoma**: tras pegar la clave, el interruptor «Guion con IA» seguía deshabilitado.
+- **Causa**: con un reel en curso, la vista se re-renderizaba entera cada 2 s (`route(true)`) y vaciaba el campo de la clave antes de pulsar Guardar; en la BD no había ningún ajuste `reel.*`. El endpoint funcionaba bien.
+- **Arreglo**: el sondeo solo actualiza `#rStatus`; al terminar re-renderiza solo si no hay nada escrito. Interruptor de IA siempre activo (guarda la clave escrita o lleva al campo) e Intro para guardar.
+- Comprobado: tras instalar, la clave quedó guardada (106 caracteres) y el panel muestra el guion con IA disponible. Sin probar aún un reel con IA.
+
 ## 2026-12-21 — Reels del año en la app de escritorio (PC 0.10.0)
 - **Petición**: crear desde la app de Windows un reel vertical de duración predefinida con lo mejor del año (vídeos sobre todo, favoritos, personas, lugares), con fotogramas generados para enlazar, opción por defecto y modificable con una indicación, usando IA con el mínimo de tokens.
 - **Diseño**: todo lo posible en local. `reel/ReelPlanner` puntúa con favoritos (+3), vídeo (+2), CLIP «buen momento» frente a «captura/documento/meme» y, si hay indicación, su parecido con ella (también en local con el modelo de texto del buscador). Reparte por meses, máx. 2 por día y sin casi-duplicados (coseno > 0,92); ~55 % vídeo. Orden cronológico con tarjetas de estación.

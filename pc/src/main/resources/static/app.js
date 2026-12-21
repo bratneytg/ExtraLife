@@ -275,13 +275,11 @@ const views = {
           Sin indicación se usa la versión por defecto: lo mejor y más variado del año.</div></div>
           <textarea id="rPrompt" rows="2" style="min-width:320px" placeholder="Lo mejor del año">${esc(keep.prompt)}</textarea></div>
         <div class="setting"><div>Guion con IA<div class="muted">${r.hasAiKey ? `Modelo ${esc(r.aiModel)}. Elige y titula los momentos con unos cientos de tokens.` : 'Añade una clave abajo para activarlo.'}</div></div>
-          <label class="switch"><input type="checkbox" id="rAi" ${keep.useAi && r.hasAiKey ? 'checked' : ''} ${r.hasAiKey ? '' : 'disabled'}><span></span></label></div>
+          <label class="switch"><input type="checkbox" id="rAi" ${keep.useAi && r.hasAiKey ? 'checked' : ''}><span></span></label></div>
         <div class="setting"><div>Música<div class="muted">${r.music ? esc(r.music) : 'Sin música: se oye el sonido de los vídeos. Elige un archivo abajo.'}</div></div>
           <label class="switch"><input type="checkbox" id="rMusic" ${keep.music && r.music ? 'checked' : ''} ${r.music ? '' : 'disabled'}><span></span></label></div>
         <div class="actions"><button class="primary" id="rGo" ${st.running ? 'disabled' : ''}>🎬 Crear reel</button></div>
-        ${st.running ? `<div><b>${esc(st.step || '')}</b><div class="bar"><span style="width:${(st.progress * 100).toFixed(0)}%"></span></div></div>` : ''}
-        ${st.error ? `<span class="badge danger">${esc(st.error)}</span>` : ''}
-        ${st.aiNote ? `<div class="muted">${esc(st.aiNote)}</div>` : ''}
+        <div id="rStatus">${reelStatus(st)}</div>
       </div>
       <h2>Reels creados</h2>
       <div class="card">${r.files.length ? `<div class="grid">${r.files.map(f => `
@@ -306,15 +304,36 @@ const views = {
     document.getElementById('rGo').onclick = () => guard(async () => {
       window._reelForm = form(); await api('/reels', { method: 'POST', body: window._reelForm }); route(true);
     });
-    document.getElementById('rSave').onclick = () => guard(async () => {
-      await api('/reels/settings', { method: 'PUT', body: { aiKey: val('rKey'), aiModel: val('rModel'), music: val('rMusicPath') } });
-      toast(t('Guardado')); route(true);
+    const save = () => guard(async () => {
+      const res = await api('/reels/settings', { method: 'PUT', body: { aiKey: val('rKey'), aiModel: val('rModel'), music: val('rMusicPath') } });
+      toast(res.hasAiKey ? 'Guardado: guion con IA disponible' : t('Guardado'));
+      window._reelForm = { ...form(), useAi: res.hasAiKey }; route(true);
     });
+    document.getElementById('rSave').onclick = save;
+    document.getElementById('rKey').onkeydown = e => { if (e.key === 'Enter') save(); };
+    // Sin clave: activar el interruptor lleva al campo de la clave (y se guarda si ya está escrita)
+    document.getElementById('rAi').onchange = e => {
+      if (!e.target.checked || r.hasAiKey) return;
+      if (val('rKey')) { save(); return; }
+      e.target.checked = false; toast('Pega primero la clave de la API en Ajustes y pulsa Guardar');
+      document.getElementById('rKey').focus();
+    };
     const clr = document.getElementById('rClear');
     if (clr) clr.onclick = () => guard(async () => { await api('/reels/settings', { method: 'PUT', body: { clearKey: true } }); route(true); });
     document.querySelectorAll('[data-reveal]').forEach(b => b.onclick = () => guard(() =>
       api(`/reels/file/${encodeURIComponent(b.dataset.reveal)}/reveal`, { method: 'POST' })));
-    if (st.running) every(2000, () => { if (location.hash === '#/reels') { window._reelForm = form(); route(true); } });
+    // Mientras se monta: solo se actualiza el progreso (no se pierde lo que estés escribiendo)
+    if (st.running) every(2000, async () => {
+      if (location.hash !== '#/reels') return;
+      const now = (await api('/reels')).status;
+      document.getElementById('rStatus').innerHTML = reelStatus(now);
+      if (!now.running) {
+        document.getElementById('rGo').disabled = false;
+        timers.forEach(clearInterval); timers = [];
+        const typing = val('rKey') || val('rModel') !== r.aiModel || val('rMusicPath') !== (r.music || '');
+        if (!typing) { window._reelForm = form(); route(true); }
+      }
+    });
   },
 
   async '/actividad'() {
@@ -379,6 +398,12 @@ const views = {
   }
 };
 
+function reelStatus(st) {
+  return `${st.running ? `<div><b>${esc(st.step || '')}</b><div class="bar"><span style="width:${(st.progress * 100).toFixed(0)}%"></span></div></div>` : ''}
+    ${st.error ? `<span class="badge danger">${esc(st.error)}</span>` : ''}
+    ${!st.running && st.output ? `<span class="badge ok">Listo: ${esc(st.output)}</span>` : ''}
+    ${st.aiNote ? `<div class="muted">${esc(st.aiNote)}</div>` : ''}`;
+}
 function val(id) { return document.getElementById(id).value.trim(); }
 function chk(id) { return document.getElementById(id).checked; }
 

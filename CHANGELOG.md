@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.1 (PC) — 2026-12-21
+- Reels: mientras se monta un reel el panel solo actualiza el progreso; antes recargaba la página cada 2 s y borraba la clave de IA que estuvieras escribiendo, así que nunca se guardaba. El interruptor «Guion con IA» ya no está bloqueado: si la clave está escrita la guarda, y si no, lleva al campo. Intro en la clave también guarda
+
 ## 0.10.0 (PC) — 2026-12-21
 - **Reels del año** (panel → Reels): vídeo vertical 1080×1920 de 15, 30, 60 o 90 s con lo mejor del año, montado en el PC con ffmpeg (empaquetado). Prioriza fragmentos de vídeo, favoritos, personas y variedad de días y escenas (CLIP local); descarta capturas y documentos; tarjetas de título, estación y cierre generadas en el PC; fotos con zoom suave sobre fondo desenfocado; música opcional
 - Indicación opcional («momentos con amigos y viajes») que orienta la selección en local
