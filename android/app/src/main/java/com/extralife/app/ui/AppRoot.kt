@@ -171,6 +171,7 @@ fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
                             GalleryScreen(vm, access,
                                 onOpen = { nav.navigate("view/$it") },
                                 onSearch = { nav.navigate("search") },
+                                onPeople = { nav.navigate("people") },
                                 onActivity = { nav.navigate("activity") },
                                 onFree = { nav.navigate("free") },
                                 onConnect = { nav.navigate("pair") },
@@ -188,7 +189,16 @@ fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
                     }
                     composable("search") {
                         com.extralife.app.ui.screens.SearchScreen(vm, onBack = { nav.popBackStack() },
-                            onOpen = { nav.navigate("view/$it?search=true") }, onConnect = { nav.navigate("pair") })
+                            onOpen = { nav.navigate("view/$it?search=true") }, onConnect = { nav.navigate("pair") },
+                            onPerson = { nav.navigate("person/$it") })
+                    }
+                    composable("people") {
+                        com.extralife.app.ui.screens.PeopleScreen(vm, onBack = { nav.popBackStack() },
+                            onOpen = { nav.navigate("person/$it") }, onConnect = { nav.navigate("pair") })
+                    }
+                    composable("person/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                        com.extralife.app.ui.screens.PersonScreen(vm, entry.arguments!!.getLong("id"), onBack = { nav.popBackStack() },
+                            onOpen = { nav.navigate("view/$it?person=true") })
                     }
                     composable("free") { FreeSpaceScreen(vm, onBack = { nav.popBackStack() }) }
                     composable("activity") { ActivityScreen(vm, onBack = { nav.popBackStack() }) }
@@ -204,14 +214,16 @@ fun AppRoot(externalRoute: String?, onExternalRouteHandled: () -> Unit) {
                         else com.extralife.app.edit.EditorScreen(vm, id, onClose = { nav.popBackStack() })
                     }
                     composable(
-                        "view/{id}?search={search}", arguments = listOf(navArgument("id") { type = NavType.LongType },
-                            navArgument("search") { type = NavType.BoolType; defaultValue = false }),
+                        "view/{id}?search={search}&person={person}", arguments = listOf(navArgument("id") { type = NavType.LongType },
+                            navArgument("search") { type = NavType.BoolType; defaultValue = false },
+                            navArgument("person") { type = NavType.BoolType; defaultValue = false }),
                         enterTransition = { fadeIn(tween(Motion.DURATION)) }, popExitTransition = { fadeOut(tween(Motion.DURATION)) },
                     ) { entry ->
                         CompositionLocalProvider(LocalNavScope provides this) {
                             ViewerScreen(vm, entry.arguments!!.getLong("id"), onBack = { nav.popBackStack() },
                                 onConnect = { nav.navigate("pair") }, onEdit = { id -> nav.navigate("edit/$id") },
-                                fromSearch = entry.arguments!!.getBoolean("search"))
+                                fromSearch = entry.arguments!!.getBoolean("search"),
+                                fromPerson = entry.arguments!!.getBoolean("person"))
                         }
                     }
                 }

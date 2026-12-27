@@ -94,7 +94,7 @@ public class ThumbnailService {
     }
 
     /** Aplica la orientación EXIF (0, 90, 180 o 270 grados en sentido horario), que ImageIO ignora. */
-    static BufferedImage rotate(BufferedImage img, int degrees) {
+    public static BufferedImage rotate(BufferedImage img, int degrees) {
         if (degrees != 90 && degrees != 180 && degrees != 270) {
             return img;
         }

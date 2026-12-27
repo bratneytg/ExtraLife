@@ -150,6 +150,24 @@ public class ArchiveStorage {
         writeJsonAtomic(manifestPathFor(file), manifest);
     }
 
+    private final java.util.concurrent.locks.ReentrantLock manifestLock = new java.util.concurrent.locks.ReentrantLock();
+
+    /** Lee, modifica y guarda un manifiesto sin que otro cambio simultáneo se pierda. No escribe si no cambia nada. */
+    public void updateManifest(Path file, java.util.function.UnaryOperator<Manifest> change) throws IOException {
+        manifestLock.lock();
+        try {
+            Optional<Manifest> old = readManifest(file);
+            if (old.isPresent()) {
+                Manifest updated = change.apply(old.get());
+                if (!updated.equals(old.get())) {
+                    writeManifest(file, updated);
+                }
+            }
+        } finally {
+            manifestLock.unlock();
+        }
+    }
+
     public Optional<Manifest> readManifest(Path file) {
         Path p = manifestPathFor(file);
         if (!Files.exists(p)) {

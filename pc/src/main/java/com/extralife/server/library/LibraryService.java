@@ -5,6 +5,7 @@ import com.extralife.server.asset.Asset;
 import com.extralife.server.asset.AssetRepository;
 import com.extralife.server.asset.ThumbnailService;
 import com.extralife.server.common.ApiException;
+import com.extralife.server.people.PeopleService;
 import com.extralife.server.storage.ArchiveStorage;
 import com.extralife.server.storage.DiskSpaceService;
 import com.extralife.server.storage.Manifest;
@@ -48,14 +49,16 @@ public class LibraryService {
     private final ThumbnailService thumbnails;
     private final DiskSpaceService space;
     private final ActivityService activity;
+    private final PeopleService people;
 
     public LibraryService(AssetRepository assets, ArchiveStorage storage, ThumbnailService thumbnails,
-                          DiskSpaceService space, ActivityService activity) {
+                          DiskSpaceService space, ActivityService activity, PeopleService people) {
         this.assets = assets;
         this.storage = storage;
         this.thumbnails = thumbnails;
         this.space = space;
         this.activity = activity;
+        this.people = people;
     }
 
     public Asset get(long id) {
@@ -168,16 +171,11 @@ public class LibraryService {
             }
             assets.setFavorite(id, favorite);
             Path f = file(a);
-            storage.readManifest(f).ifPresent(m -> {
-                try {
-                    storage.writeManifest(f, new Manifest(m.format(), m.deviceId(), m.originalName(),
-                            m.originalRelativePath(), m.storedName(), m.sha256(), m.size(), m.mimeType(), m.mediaType(),
-                            m.dateTaken(), m.dateModified(), m.dateAdded(), m.width(), m.height(), m.orientation(),
-                            favorite, m.mediaStoreId(), m.bucketName(), m.volume(), m.archivedAt()));
-                } catch (IOException e) {
-                    log.warn("No se pudo actualizar el manifiesto de {}: {}", f, e.getMessage());
-                }
-            });
+            try {
+                storage.updateManifest(f, m -> m.withFavorite(favorite));
+            } catch (IOException e) {
+                log.warn("No se pudo actualizar el manifiesto de {}: {}", f, e.getMessage());
+            }
             n++;
         }
         return n;
@@ -258,6 +256,7 @@ public class LibraryService {
                 }
                 assets.delete(id);
                 thumbnails.evict(a.sha256());
+                people.forget(a.sha256());
                 bytes += a.size();
                 ok++;
             } catch (Exception e) {

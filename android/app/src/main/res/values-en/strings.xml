@@ -98,4 +98,21 @@
     <string name="set_system_gallery_desc">Freed photos also appear in Google Photos and the system gallery, with their original date, in the Pictures/ExtraLife album. These are the light copies: the original stays on the PC. Restoring a photo removes its copy automatically. Note: if Google Photos backup is on, it will upload them too.</string>
     <string name="free_batches">Android allows only %2$d at a time: this will take %1$d rounds and ask you to confirm each one.</string>
     <string name="free_progress">Freed %1$d of %2$d…</string>
+    <string name="people">People</string>
+    <string name="back_label">Back</string>
+    <string name="people_refresh">Refresh</string>
+    <string name="people_who">Who is this?</string>
+    <string name="people_who_desc">Tap a face and name it to find their photos.</string>
+    <string name="people_add_name">Add name</string>
+    <string name="people_rename">Rename</string>
+    <string name="people_name">Name</string>
+    <string name="people_same_name">If someone already has that name, their photos are merged.</string>
+    <string name="people_save">Save</string>
+    <string name="people_needs_pc">Your PC recognises the people in your photos. Connect the phone to the PC to see them here.</string>
+    <string name="people_update_pc">Update ExtraLife on the PC to version 0.11.0 or later to see your photos by person.</string>
+    <string name="people_enable_on_pc">Open ExtraLife on the PC, go to People and press “Activar”. Once the PC has analysed your photos, they will appear here.</string>
+    <string name="people_progress">The PC has analysed %1$d of %2$d photos; more people will appear.</string>
+    <string name="people_none">The PC has not yet found anyone who appears in several photos from this phone.</string>
+    <plurals name="people_photos"><item quantity="one">%d photo</item><item quantity="other">%d photos</item></plurals>
+    <plurals name="people_only_pc"><item quantity="one">%d more photo is only on the PC.</item><item quantity="other">%d more photos are only on the PC.</item></plurals>
 </resources>

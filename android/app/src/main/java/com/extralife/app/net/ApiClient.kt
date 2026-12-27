@@ -277,6 +277,36 @@ class ApiClient(private val pairingProvider: () -> Pairing?, private val modePro
         })
     }
 
+    /** Persona reconocida por el PC; sin nombre mientras nadie se lo haya puesto. */
+    @kotlinx.serialization.Serializable
+    data class Person(val id: Long, val name: String? = null, val photos: Long = 0)
+    @kotlinx.serialization.Serializable
+    data class PeopleStatus(val enabled: Boolean = false, val downloading: Boolean = false, val indexing: Boolean = false,
+                            val scanned: Long = 0, val total: Long = 0)
+    @kotlinx.serialization.Serializable
+    data class PeopleResponse(val status: PeopleStatus, val people: List<Person>)
+    @kotlinx.serialization.Serializable
+    data class PersonAssets(val assetIds: List<Long>)
+    @kotlinx.serialization.Serializable
+    data class PersonName(val name: String)
+
+    suspend fun people(): PeopleResponse = withContext(Dispatchers.IO) { parse(call { Request.Builder().url("$it/api/v1/people") }) }
+
+    /** Fotos de este móvil donde sale la persona, de la más reciente a la más antigua. */
+    suspend fun personAssets(id: Long): List<Long> = withContext(Dispatchers.IO) {
+        parse<PersonAssets>(call { Request.Builder().url("$it/api/v1/people/$id/assets") }).assetIds
+    }
+
+    /** Si ya hay otra persona con ese nombre, el PC las une y devuelve la resultante. */
+    suspend fun renamePerson(id: Long, name: String): Person = withContext(Dispatchers.IO) {
+        val body = json.encodeToString(PersonName(name)).toRequestBody(jsonType)
+        parse(call { Request.Builder().url("$it/api/v1/people/$id").put(body) })
+    }
+
+    suspend fun personFace(id: Long): ByteArray? = withContext(Dispatchers.IO) {
+        call { Request.Builder().url("$it/api/v1/people/$id/face") }.use { r -> if (r.isSuccessful) r.body?.bytes() else null }
+    }
+
     /** Para reproducir un original del PC sin descargarlo: cliente con huella fijada, URL y token. */
     data class Stream(val client: OkHttpClient, val url: String, val token: String)
 

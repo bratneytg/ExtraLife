@@ -86,11 +86,12 @@ import java.io.File
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect: () -> Unit, onEdit: (Long) -> Unit = {},
-                 fromSearch: Boolean = false) {
+                 fromSearch: Boolean = false, fromPerson: Boolean = false) {
     val galleryItems by vm.items.collectAsStateWithLifecycle()
     val searchState by vm.search.collectAsStateWithLifecycle()
-    // Desde el buscador, el visor pasa de un resultado a otro
-    val items = if (fromSearch) searchState.results else galleryItems
+    val personState by vm.person.collectAsStateWithLifecycle()
+    // Desde el buscador o una persona, el visor pasa de un resultado a otro
+    val items = if (fromSearch) searchState.results else if (fromPerson) personState.photos else galleryItems
     val pairing by vm.pairing.collectAsStateWithLifecycle()
     if (items.isEmpty()) return
     val startIndex = remember(items.size) { items.indexOfFirst { it.id == startId }.coerceAtLeast(0) }

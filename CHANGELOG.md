@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 (App Android) · 0.11.0 (PC) — 2026-12-27
+- **Fotos por personas**: el PC detecta los rostros, los agrupa por persona y tú les pones nombre una vez. Todo se analiza en el PC (YuNet + SFace, ONNX Runtime); no se envía nada a internet. Está desactivado hasta que pulsas «Activar» (descarga única de 39 MB, verificada con SHA-256)
+- PC, sección **Personas**: grupos con nombre y sin nombre, unir, ocultar, sugerencias («¿También es…?»), fotos de dos personas juntas, «No es esta persona», quién sale en cada foto con recuadro y corrección en el visor, elegir portada, pausar y borrar todos los datos. Filtro por persona en Archivo
+- App: pantalla **Personas** (botón en la galería) con las fotos de cada una, poner o cambiar el nombre, y fila de personas en el buscador
+- **Buscador**: acepta nombres, solos o con contenido («Bratney», «Bratney y Ana», «Bratney en la playa»)
+- Los nombres se guardan también en el manifiesto de cada foto (`people`), así que se recuperan si se pierde la base de datos. Los originales no se modifican
+- Panel: cambiar un filtro mientras se cargaba la página anterior ya no deja la cuadrícula parada
+
 ## 0.10.1 (PC) — 2026-12-21
 - Reels: mientras se monta un reel el panel solo actualiza el progreso; antes recargaba la página cada 2 s y borraba la clave de IA que estuvieras escribiendo, así que nunca se guardaba. El interruptor «Guion con IA» ya no está bloqueado: si la clave está escrita la guarda, y si no, lleva al campo. Intro en la clave también guarda
 

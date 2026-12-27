@@ -59,11 +59,12 @@ public class LibraryController {
                                             @RequestParam(required = false) Long from,
                                             @RequestParam(required = false) Long to,
                                             @RequestParam(required = false) Boolean favorite,
+                                            @RequestParam(required = false) List<Long> people,
                                             @RequestParam(defaultValue = "taken") String sort,
                                             @RequestParam(defaultValue = "desc") String order,
                                             @RequestParam(defaultValue = "0") int offset,
                                             @RequestParam(defaultValue = "200") int limit) {
-        return assets.library(new AssetRepository.LibraryQuery(deviceId, folder, type, q, from, to, favorite, sort,
+        return assets.library(new AssetRepository.LibraryQuery(deviceId, folder, type, q, from, to, favorite, people, sort,
                 !"asc".equalsIgnoreCase(order), offset, limit));
     }
 
