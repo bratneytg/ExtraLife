@@ -481,9 +481,11 @@ function applyNav() {
 async function route(silent) {
   timers.forEach(clearInterval); timers = [];
   const path = (location.hash.replace(/^#/, '') || '/');
-  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.route === path));
-  const view = views[path] || views['/'];
-  try { await view(); if (!silent) $view.focus(); } catch (e) { $view.innerHTML = `<h1>Error</h1><div class="card">${esc(e.message)}</div>`; }
+  // «/personas/12» usa la vista «/personas» con el parámetro 12
+  const [, base, param] = path.split('/');
+  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.route === '/' + base));
+  const view = views['/' + base] || views['/'];
+  try { await view(param); if (!silent) $view.focus(); } catch (e) { $view.innerHTML = `<h1>Error</h1><div class="card">${esc(e.message)}</div>`; }
 }
 
 (async () => {

@@ -4,10 +4,11 @@
 
 const LIB_PAGE = 200;
 const lib = {
-  f: { deviceId: '', folder: '', type: '', q: '', favorite: false, sort: 'taken', order: 'desc' },
+  f: { deviceId: '', folder: '', type: '', q: '', favorite: false, people: '', sort: 'taken', order: 'desc' },
   size: Number(localStorage.getItem('lib.size') || 170),
   items: [], total: 0, totalBytes: 0, loading: false, done: false, gen: 0,
-  sel: new Set(), last: -1, devices: {}, folders: [], viewer: null
+  sel: new Set(), last: -1, devices: {}, folders: [], viewer: null,
+  person: null // persona abierta en «Personas» (usa esta misma cuadrícula)
 };
 try { Object.assign(lib.f, JSON.parse(sessionStorage.getItem('lib.f') || '{}')); } catch (e) { /* filtros por defecto */ }
 
@@ -30,7 +31,14 @@ function groupOf(a) {
 }
 
 views['/archivo'] = async function () {
-  const [devs, folders] = await Promise.all([api('/devices'), api('/folders')]);
+  if (lib.person) { // se viene de «Personas»: vuelven los filtros propios del archivo
+    lib.person = null;
+    lib.f = Object.assign({ deviceId: '', folder: '', type: '', q: '', favorite: false, people: '', sort: 'taken', order: 'desc' },
+      JSON.parse(sessionStorage.getItem('lib.f') || '{}'));
+  }
+  const [devs, folders, ppls] = await Promise.all([api('/devices'), api('/folders'), api('/people')]);
+  const named = ppls.people.filter(p => p.name);
+  if (!named.some(p => String(p.id) === lib.f.people)) lib.f.people = '';
   lib.devices = Object.fromEntries(devs.map(d => [d.id, d.name]));
   lib.folders = folders;
   const multiDev = devs.length > 1;
@@ -50,6 +58,7 @@ views['/archivo'] = async function () {
         <option value="image" ${lib.f.type === 'image' ? 'selected' : ''}>${t('Solo fotos')}</option>
         <option value="video" ${lib.f.type === 'video' ? 'selected' : ''}>${t('Solo vídeos')}</option>
       </select>
+      ${named.length ? `<select id="libPerson"><option value="">${t('Todas las personas')}</option>${named.map(p => `<option value="${p.id}" ${String(p.id) === lib.f.people ? 'selected' : ''}>${esc(p.name)} (${p.photos})</option>`).join('')}</select>` : ''}
       <button id="libFav" class="${lib.f.favorite ? 'on' : ''}" title="${t('Solo favoritas')}">★ ${t('Favoritas')}</button>
       <span class="lib-sort">
         <select id="libSort">${SORTS.map(([k, l]) => `<option value="${k}" ${k === lib.f.sort ? 'selected' : ''}>${t(l)}</option>`).join('')}</select>
@@ -70,6 +79,8 @@ views['/archivo'] = async function () {
   if (dev) dev.onchange = (e) => { lib.f.deviceId = e.target.value; lib.f.folder = ''; sessionStorage.setItem('lib.f', JSON.stringify(lib.f)); route(true); };
   document.getElementById('libFolder').onchange = (e) => { lib.f.folder = e.target.value; refilter(); };
   document.getElementById('libType').onchange = (e) => { lib.f.type = e.target.value; refilter(); };
+  const per = document.getElementById('libPerson');
+  if (per) per.onchange = (e) => { lib.f.people = e.target.value; refilter(); };
   document.getElementById('libFav').onclick = (e) => { lib.f.favorite = !lib.f.favorite; e.currentTarget.classList.toggle('on', lib.f.favorite); refilter(); };
   document.getElementById('libSort').onchange = (e) => {
     lib.f.sort = e.target.value;
@@ -87,7 +98,7 @@ views['/archivo'] = async function () {
 // ------------------------------------------------------------------ Carga por páginas
 
 function reload() {
-  lib.items = []; lib.total = 0; lib.done = false; lib.sel.clear(); lib.last = -1; lib.gen++;
+  lib.items = []; lib.total = 0; lib.done = false; lib.loading = false; lib.sel.clear(); lib.last = -1; lib.gen++;
   const grid = document.getElementById('libGrid');
   if (!grid) return;
   grid.innerHTML = '';
@@ -104,7 +115,7 @@ async function loadMore() {
   if (more) more.textContent = t('Cargando…');
   try {
     const p = new URLSearchParams({ sort: lib.f.sort, order: lib.f.order, offset: lib.items.length, limit: LIB_PAGE });
-    for (const k of ['deviceId', 'folder', 'type', 'q']) if (lib.f[k]) p.set(k, lib.f[k]);
+    for (const k of ['deviceId', 'folder', 'type', 'q', 'people']) if (lib.f[k]) p.set(k, lib.f[k]);
     if (lib.f.favorite) p.set('favorite', 'true');
     const page = await api('/library?' + p);
     if (gen !== lib.gen) return;
@@ -248,6 +259,7 @@ function renderSelBar() {
     <span class="lib-sel-actions">
       ${one ? `<button data-act="open">${t('Abrir')}</button><button data-act="reveal">${t('Mostrar en la carpeta')}</button>` : ''}
       <button data-act="fav">${allFav ? '☆ ' + t('Quitar de favoritas') : '★ ' + t('Favorita')}</button>
+      ${lib.person ? `<button data-act="notperson">🚫 ${lib.person.name ? 'No es ' + esc(lib.person.name) : 'No es de este grupo'}</button>` : ''}
       <button data-act="export">⤓ ${t('Exportar')}</button>
       <button data-act="delete" class="danger">🗑 ${t('Eliminar')}</button>
       <button data-act="all">${t('Seleccionar todo')}</button>
@@ -264,6 +276,7 @@ async function selAction(act) {
     case 'reveal': return guard(() => adminPost(`/library/${ids[0]}/reveal`));
     case 'fav': return setFav(list, !list.every(a => a.favorite));
     case 'export': return exportIds(ids);
+    case 'notperson': return notThisPerson(ids);
     case 'delete': return deleteIds(ids);
     case 'all':
       // Selecciona todo lo que cumple los filtros (carga lo que falte).
@@ -400,6 +413,8 @@ function closeViewer() {
   lib.viewer.el.querySelectorAll('video').forEach(v => v.pause());
   lib.viewer.el.remove();
   lib.viewer = null;
+  // Si en el visor se corrigió quién sale, la lista de esa persona puede haber cambiado
+  if (lib.peopleChanged) { lib.peopleChanged = false; if (lib.person && location.hash === '#/personas/' + lib.person.id) route(true); }
 }
 async function stepViewer(d) {
   if (!lib.viewer) return;
@@ -414,6 +429,7 @@ function renderViewer() {
   const a = lib.items[v.idx];
   if (!a) return closeViewer();
   const media = v.el.querySelector('.lv-media');
+  markFace(null);
   media.innerHTML = a.mediaType === 'video'
     ? `<video controls autoplay src="/admin/api/assets/${a.id}/content"></video>`
     : `<img alt="" src="/admin/api/assets/${a.id}/content">`;
@@ -455,6 +471,7 @@ async function renderViewerInfo() {
     + row('SHA-256', `<code title="${esc(a.sha256)}">${esc(a.sha256.slice(0, 16))}…</code>`);
   box.innerHTML = base + `<div class="muted lv-path">…</div>`
     + `<p class="muted lv-keys">${t('Teclas: ← → navegar · F favorita · E editar · Supr eliminar · Esc cerrar')}</p>`;
+  renderViewerFaces(a, box);
   try {
     const d = await api(`/library/${a.id}`);
     const p = box.querySelector('.lv-path');
@@ -463,7 +480,7 @@ async function renderViewerInfo() {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (location.hash !== '#/archivo') return;
+  if (location.hash !== '#/archivo' && !location.hash.startsWith('#/personas/')) return;
   if (e.target.matches && e.target.matches('input, select, textarea')) return;
   if (document.querySelector('.lib-editor')) { if (e.key === 'Escape') closeEditor(); return; }
   if (lib.viewer) {

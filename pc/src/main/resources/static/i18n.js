@@ -4,7 +4,7 @@ window.I18N = {
   lang: 'es',
   dict: {
     en: {
-      'Inicio': 'Home', 'Vincular móvil': 'Pair phone', 'Dispositivos': 'Devices', 'Archivo': 'Archive',
+      'Inicio': 'Home', 'Vincular móvil': 'Pair phone', 'Dispositivos': 'Devices', 'Archivo': 'Archive', 'Personas': 'People',
       'Integridad y copia': 'Integrity & backup', 'Acceso remoto': 'Remote access', 'Actividad': 'Activity',
       'Ajustes': 'Settings', 'Estado': 'Status', 'Espacio en disco': 'Disk space', 'libres de': 'free of',
       'Archivado': 'Archived', 'archivos': 'files', 'Conexión': 'Connection', 'Recibiendo': 'Receiving',

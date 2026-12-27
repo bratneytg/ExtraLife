@@ -68,6 +68,7 @@ public class SettingsService {
         d.put(FUNNEL_ENABLED, "false");
         d.put(USB_ENABLED, "true");
         d.put(USB_ADB_PATH, "");
+        d.put("people.enabled", "false");
         return d;
     }
 

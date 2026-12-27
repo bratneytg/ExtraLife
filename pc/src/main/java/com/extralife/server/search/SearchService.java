@@ -372,6 +372,11 @@ public class SearchService {
      * (CLIP da puntuaciones parecidas a todo; lo que importa es la distancia relativa).
      */
     public List<Hit> search(String deviceId, String query, int limit) throws OrtException {
+        return search(deviceId, query, limit, null);
+    }
+
+    /** Igual, pero solo entre los archivos de {@code only} (null = todos). */
+    public List<Hit> search(String deviceId, String query, int limit, Set<Long> only) throws OrtException {
         if (text == null) {
             throw new IllegalStateException(modelsPresent() ? "El buscador se está iniciando" : "Faltan los modelos de búsqueda en el PC");
         }
@@ -380,7 +385,7 @@ public class SearchService {
                 : new HashSet<>(jdbc.queryForList("SELECT id FROM asset WHERE device_id = ?", Long.class, deviceId));
         List<Hit> hits = new ArrayList<>();
         for (var e : vectors.entrySet()) {
-            if (mine != null && !mine.contains(e.getKey())) {
+            if (mine != null && !mine.contains(e.getKey()) || only != null && !only.contains(e.getKey())) {
                 continue;
             }
             float[] v = e.getValue();

@@ -1,5 +1,15 @@
 # Bitácora de desarrollo
 
+## 2026-12-27 — Fotos por personas (App 0.10.0, PC 0.11.0)
+- **Petición**: identificar fotos por personas en ambas apps, con una sección más amplia en el PC para poner nombre a los rostros; búsqueda y procesado siempre en el PC.
+- **Modelos** (oficiales de OpenCV en Hugging Face, commit y SHA-256 fijados en `people/FaceModels`; se descargan al pulsar «Activar» a `%LOCALAPPDATA%\ExtraLife\models\faces`): YuNet 2023mar (MIT, 233 KB) detecta la cara y 5 puntos; SFace 2021dec (Apache 2.0, 39 MB) da un vector de 128. Se descartaron los de InsightFace por su licencia no comercial.
+- **PC** (`people/`): `FaceEngine` lee el original reducido a 1600 px (no la miniatura de 512: las caras de grupo quedarían demasiado pequeñas), detecta a 640 px y alinea cada cara a 112 px. `PeopleService` asigna cada rostro al grupo con el centro más parecido (coseno ≥ 0,48), une grupos sin nombre (≥ 0,58) y sugiere desde 0,36. Dos caras de la misma foto nunca son la misma persona. Tablas `person`, `face`, `face_scan`, `face_reject`, `person_distinct` (migración V2), enlazadas por SHA-256 para sobrevivir a «Reconstruir índice».
+- **Metadatos**: `Manifest.people` (nombre, posición relativa, confirmado). Se escriben en segundo plano y, si se pierde la BD, al volver a analizar se recuperan los nombres por posición.
+- **SQLite**: una transacción que empieza leyendo y luego escribe falla con SQLITE_BUSY sin esperar si otro hilo escribió entre medias; `PeopleService.change` pide el turno de escritura al empezar.
+- **Medidas** con LFW (9164 fotos, 1680 personas): pureza de los grupos ≥ 0,99 y un grupo por persona. Los vectores de Java coinciden con los de OpenCV (coseno mediano 0,996). Son retratos de prensa: con niños, perfiles o gafas de sol será peor.
+- **Limitaciones**: HEIC y otros formatos que Java no lee no se analizan; de los vídeos solo se mira el fotograma de la miniatura; caras de menos de 40 px (a 1600) se ignoran.
+- Probado en Linux con el servidor real, un archivo de 270 fotos y el panel en Chromium. Sin probar en Windows con el archivo real ni en el móvil.
+
 ## 2026-12-21 — Arreglo: la clave de IA de los reels no se guardaba (PC 0.10.1)
 - **Síntoma**: tras pegar la clave, el interruptor «Guion con IA» seguía deshabilitado.
 - **Causa**: con un reel en curso, la vista se re-renderizaba entera cada 2 s (`route(true)`) y vaciaba el campo de la clave antes de pulsar Guardar; en la BD no había ningún ajuste `reel.*`. El endpoint funcionaba bien.

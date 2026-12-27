@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.extralife"
-version = "0.10.1"
+version = "0.11.0"
 
 // Compila para Java 21 con cualquier JDK >= 21 (en este PC: JDK 23)
 java {

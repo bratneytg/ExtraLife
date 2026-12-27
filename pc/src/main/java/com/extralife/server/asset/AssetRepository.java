@@ -141,7 +141,7 @@ public class AssetRepository {
 
     /** Filtros y orden de la biblioteca del panel. Todos los campos son opcionales. */
     public record LibraryQuery(String deviceId, String folder, String type, String q, Long from, Long to,
-                               Boolean favorite, String sort, boolean desc, int offset, int limit) {
+                               Boolean favorite, List<Long> people, String sort, boolean desc, int offset, int limit) {
     }
 
     public record LibraryPage(long total, long totalBytes, List<Asset> items) {
@@ -187,6 +187,10 @@ public class AssetRepository {
         if (f.favorite() != null) {
             where.append(" AND favorite = ?");
             args.add(f.favorite() ? 1 : 0);
+        }
+        for (Long person : f.people() == null ? List.<Long>of() : f.people()) {
+            where.append(" AND sha256 IN (SELECT sha256 FROM face WHERE person_id = ?)");
+            args.add(person);
         }
         java.util.Map<String, Object> agg = jdbc.queryForMap(
                 "SELECT COUNT(*) c, COALESCE(SUM(size),0) b FROM asset" + where, args.toArray());

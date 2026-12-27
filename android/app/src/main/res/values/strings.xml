@@ -374,11 +374,28 @@
     <string name="set_ultra_hdr_desc">Las fotos HDR del Pixel se ven con sus luces y brillos reales en el visor (Android 14+). Al editarlas se conserva el HDR, también para Instagram.</string>
     <string name="hdr_on">HDR</string>
     <string name="search">Buscar</string>
-    <string name="search_hint">Busca en tus fotos: luna, playa, perro…</string>
+    <string name="search_hint">Busca una persona, luna, playa, perro…</string>
     <string name="search_desc">Tu PC analiza las fotos y busca por lo que aparece en ellas. Desde el móvil solo se envía el texto.</string>
     <string name="search_none">No hay fotos que encajen con «%1$s».</string>
     <string name="search_count">%1$d fotos para «%2$s»</string>
     <string name="search_progress">El PC ha analizado %1$d de %2$d fotos; los resultados irán mejorando.</string>
     <string name="search_needs_pc">Para buscar hace falta conectar el móvil con el PC.</string>
     <string name="search_suggestions">luna|playa|perro|atardecer|comida|montaña|nieve|coche|documentos|capturas de pantalla</string>
+    <string name="people">Personas</string>
+    <string name="back_label">Volver</string>
+    <string name="people_refresh">Actualizar</string>
+    <string name="people_who">¿Quién es?</string>
+    <string name="people_who_desc">Toca una cara y ponle nombre para encontrar sus fotos.</string>
+    <string name="people_add_name">Poner nombre</string>
+    <string name="people_rename">Cambiar nombre</string>
+    <string name="people_name">Nombre</string>
+    <string name="people_same_name">Si ya hay alguien con ese nombre, se unen sus fotos.</string>
+    <string name="people_save">Guardar</string>
+    <string name="people_needs_pc">Tu PC reconoce a las personas de tus fotos. Conecta el móvil con el PC para verlas aquí.</string>
+    <string name="people_update_pc">Actualiza ExtraLife en el PC a la versión 0.11.0 o posterior para ver tus fotos por personas.</string>
+    <string name="people_enable_on_pc">Abre ExtraLife en el PC, entra en Personas y pulsa «Activar». Cuando el PC analice tus fotos, aparecerán aquí.</string>
+    <string name="people_progress">El PC ha analizado %1$d de %2$d fotos; irán apareciendo más personas.</string>
+    <string name="people_none">El PC no ha encontrado todavía a nadie que salga en varias fotos de este móvil.</string>
+    <plurals name="people_photos"><item quantity="one">%d foto</item><item quantity="other">%d fotos</item></plurals>
+    <plurals name="people_only_pc"><item quantity="one">%d foto más está solo en el PC.</item><item quantity="other">%d fotos más están solo en el PC.</item></plurals>
 </resources>

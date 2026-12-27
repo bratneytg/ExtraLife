@@ -1,5 +1,6 @@
 package com.extralife.app.ui
 
+import androidx.compose.ui.graphics.asImageBitmap
 import android.app.Application
 import com.extralife.app.R
 import android.app.PendingIntent
@@ -254,6 +255,96 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearSearch() { searchJob?.cancel(); search.value = SearchState() }
+
+    // ---- Personas (el PC reconoce los rostros; el móvil pide la lista y las fotos de cada una) ----
+    data class PeopleState(
+        val loading: Boolean = false, val people: List<com.extralife.app.net.ApiClient.Person> = emptyList(),
+        val status: com.extralife.app.net.ApiClient.PeopleStatus? = null, val error: String? = null,
+        /** El PC tiene una versión sin reconocimiento de personas. */
+        val outdatedPc: Boolean = false,
+    )
+    data class PersonState(
+        val requested: Long = 0, val id: Long = 0, val loading: Boolean = false, val photos: List<MediaItem> = emptyList(),
+        /** Fotos que están en el PC pero no en la galería de este móvil. */
+        val missing: Int = 0, val error: String? = null,
+    )
+    val people = MutableStateFlow(PeopleState())
+    val person = MutableStateFlow(PersonState())
+    private var peopleJob: kotlinx.coroutines.Job? = null
+    private var personJob: kotlinx.coroutines.Job? = null
+    private val faces = java.util.concurrent.ConcurrentHashMap<Long, androidx.compose.ui.graphics.ImageBitmap>()
+
+    /** [refreshFaces]: también vuelve a pedir las caras (pueden haber cambiado de portada en el PC). */
+    fun loadPeople(refreshFaces: Boolean = false) {
+        if (refreshFaces) faces.clear()
+        peopleJob?.cancel()
+        people.value = people.value.copy(loading = true, error = null)
+        peopleJob = viewModelScope.launch {
+            try {
+                val res = g.api.people()
+                people.value = PeopleState(people = res.people, status = res.status)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val old = (e as? com.extralife.app.net.ApiException)?.code == 404
+                people.value = people.value.copy(loading = false, outdatedPc = old,
+                    error = if (old) null else e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Al volver del visor se mantiene la persona resultante si el PC unió la que se abrió con otra. */
+    fun openPerson(id: Long) {
+        val cur = person.value
+        loadPerson(if (cur.requested == id && cur.id != 0L) cur.id else id, id)
+    }
+
+    /** [requested] es la persona que se abrió; [id], la que se muestra (cambia si el PC une dos personas). */
+    private fun loadPerson(id: Long, requested: Long) {
+        personJob?.cancel()
+        val before = person.value
+        person.value = if (before.id == id) before.copy(requested = requested, loading = true, error = null)
+            else PersonState(requested = requested, id = id, loading = true)
+        personJob = viewModelScope.launch {
+            try {
+                val ids = g.api.personAssets(id)
+                val local = ids.chunked(500).flatMap { dao.byRemoteAssets(it) }.associateBy { it.remoteAssetId }
+                val photos = ids.mapNotNull { local[it] }
+                person.value = PersonState(requested, id, false, photos, ids.size - photos.size)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                person.value = person.value.copy(loading = false, error = e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun renamePerson(id: Long, name: String) {
+        val requested = person.value.requested
+        viewModelScope.launch {
+            try {
+                val p = g.api.renamePerson(id, name)
+                // Se refleja al momento; después se recarga la lista del PC
+                people.value = people.value.copy(people = people.value.people.filter { it.id != id && it.id != p.id } + p)
+                if (person.value.requested == requested) loadPerson(p.id, requested)
+                loadPeople()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun cachedFace(id: Long) = faces[id]
+
+    suspend fun face(id: Long): androidx.compose.ui.graphics.ImageBitmap? = faces[id] ?: try {
+        // Es un recorte de 160 px: decodificarlo no se nota
+        g.api.personFace(id)?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+            ?.asImageBitmap()?.also { faces[id] = it }
+    } catch (e: java.io.IOException) {
+        null
+    }
 
     suspend fun verifyOnPc(batch: List<MediaItem>): List<MediaItem> {
         val ids = batch.mapNotNull { it.remoteAssetId }

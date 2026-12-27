@@ -67,7 +67,8 @@ import java.io.File
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit, onConnect: () -> Unit) {
+fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit, onConnect: () -> Unit,
+                 onPerson: (Long) -> Unit) {
     val state by vm.search.collectAsStateWithLifecycle()
     val pairing by vm.pairing.collectAsStateWithLifecycle()
     var text by rememberSaveable { mutableStateOf(state.query) }
@@ -75,6 +76,7 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit, 
     val keyboard = LocalSoftwareKeyboardController.current
     val suggestions = stringResource(R.string.search_suggestions).split('|')
     LaunchedEffect(Unit) { if (state.query.isEmpty()) focus.requestFocus() }
+    LaunchedEffect(pairing != null) { if (pairing != null) vm.loadPeople() }
     fun go(q: String) { text = q; keyboard?.hide(); vm.runSearch(q) }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
@@ -123,6 +125,7 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit, 
                         Text(stringResource(R.string.search_progress, state.indexed.toInt(), state.total.toInt()),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    PeopleRow(vm, onPerson)
                     FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         suggestions.forEach { s -> AssistChip(onClick = { go(s) }, label = { Text(s) }) }
                     }
@@ -134,7 +137,7 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit, 
 }
 
 @Composable
-private fun ResultCell(item: MediaItem, onClick: () -> Unit) {
+internal fun ResultCell(item: MediaItem, onClick: () -> Unit) {
     val model: Any? = item.thumbPath?.let(::File)?.takeIf { it.exists() } ?: item.uri
     Box(Modifier.aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onClick)) {
         AsyncImage(model, item.displayName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
