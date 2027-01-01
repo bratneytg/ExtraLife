@@ -398,4 +398,19 @@
     <string name="people_none">El PC no ha encontrado todavía a nadie que salga en varias fotos de este móvil.</string>
     <plurals name="people_photos"><item quantity="one">%d foto</item><item quantity="other">%d fotos</item></plurals>
     <plurals name="people_only_pc"><item quantity="one">%d foto más está solo en el PC.</item><item quantity="other">%d fotos más están solo en el PC.</item></plurals>
+    <!-- Eliminar y compartir -->
+    <string name="delete">Eliminar</string>
+    <plurals name="delete_title"><item quantity="one">¿Eliminar este elemento?</item><item quantity="other">¿Eliminar %1$d elementos?</item></plurals>
+    <string name="delete_explain">En la papelera de Android se pueden recuperar durante 30 días. Si eliges eliminar definitivamente, se borran del móvil y no se puede deshacer.</string>
+    <plurals name="delete_pc_kept"><item quantity="one">%1$d tiene copia en el PC: esa copia no se borra.</item><item quantity="other">%1$d tienen copia en el PC: esas copias no se borran.</item></plurals>
+    <plurals name="delete_only_pc"><item quantity="one">%1$d solo está en el PC: se quitará del móvil su copia ligera, sin pasar por la papelera. El original sigue en el PC y puedes traerlo desde «Recuperar».</item><item quantity="other">%1$d solo están en el PC: se quitarán del móvil sus copias ligeras, sin pasar por la papelera. Los originales siguen en el PC y puedes traerlos desde «Recuperar».</item></plurals>
+    <string name="delete_from_phone">Quitar del móvil</string>
+    <string name="delete_checking">Comprobando los originales en el PC…</string>
+    <string name="delete_pc_unreachable">Lo que solo está en el PC no se ha quitado: no se pudo comprobar que el PC conserva el original</string>
+    <plurals name="delete_kept"><item quantity="one">%1$d no se ha quitado: el PC no tiene su original y la copia del móvil es la única</item><item quantity="other">%1$d no se han quitado: el PC no tiene sus originales y las copias del móvil son las únicas</item></plurals>
+    <plurals name="deleted_trash"><item quantity="one">%1$d elemento eliminado (papelera)</item><item quantity="other">%1$d elementos eliminados (papelera)</item></plurals>
+    <plurals name="deleted_permanent"><item quantity="one">%1$d elemento eliminado del móvil</item><item quantity="other">%1$d elementos eliminados del móvil</item></plurals>
+    <string name="share_unavailable">Solo está en el PC: descarga antes el original para compartirlo</string>
+    <string name="share_too_many">Android no permite compartir tantos a la vez: elige como máximo %1$d</string>
+    <plurals name="share_skipped"><item quantity="one">%1$d no se comparte: solo está en el PC</item><item quantity="other">%1$d no se comparten: solo están en el PC</item></plurals>
 </resources>

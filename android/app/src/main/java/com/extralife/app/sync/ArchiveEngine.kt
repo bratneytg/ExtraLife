@@ -138,6 +138,9 @@ class ArchiveEngine(
                                 dao.setState(fresh.id, ItemState.FAILED, e.message)
                                 log("ERROR", "${fresh.displayName}: ${e.error.message}")
                             }
+                        } catch (e: java.io.FileNotFoundException) {
+                            // Eliminado del móvil mientras esperaba o se subía: no es un corte de red, la cola sigue.
+                            dao.setState(fresh.id, ItemState.FAILED, e.message)
                         } catch (e: java.io.IOException) {
                             // Red o cable caído: se reanudará desde los bytes ya confirmados.
                             dao.setState(fresh.id, ItemState.QUEUED, e.message)
@@ -145,6 +148,7 @@ class ArchiveEngine(
                         } catch (e: kotlinx.coroutines.CancellationException) {
                             throw e
                         } catch (e: Exception) {
+                            if (dao.get(fresh.id) == null) continue // eliminado por el usuario durante la subida
                             failed.incrementAndGet()
                             dao.setState(fresh.id, ItemState.FAILED, e.message)
                             log("ERROR", "${fresh.displayName}: ${e.message}")

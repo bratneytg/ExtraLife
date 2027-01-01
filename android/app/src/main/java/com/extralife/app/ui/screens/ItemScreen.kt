@@ -21,6 +21,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Restore
@@ -55,6 +59,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -71,8 +76,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import com.extralife.app.media.VideoTools
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -93,6 +99,10 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
     // Desde el buscador o una persona, el visor pasa de un resultado a otro
     val items = if (fromSearch) searchState.results else if (fromPerson) personState.photos else galleryItems
     val pairing by vm.pairing.collectAsStateWithLifecycle()
+    // Al eliminar la última foto de la lista no queda nada que ver: se vuelve a la pantalla anterior
+    var deletedHere by remember { mutableStateOf(false) }
+    val askDelete = rememberDeleteAction(vm, onRemoved = { deletedHere = true })
+    androidx.compose.runtime.LaunchedEffect(items.isEmpty(), deletedHere) { if (items.isEmpty() && deletedHere) onBack() }
     if (items.isEmpty()) return
     val startIndex = remember(items.size) { items.indexOfFirst { it.id == startId }.coerceAtLeast(0) }
     val pager = rememberPagerState(initialPage = startIndex) { items.size }
@@ -109,9 +119,6 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
     val reducedChoice = remember { mutableStateMapOf<Long, Boolean>() }
     val hdrIds = remember { mutableStateMapOf<Long, Boolean>() } // fotos con Ultra HDR detectado
     fun showsReduced(it: MediaItem) = reducedChoice[it.id] ?: (it.uri == null && originals[it.id] == null)
-    // Copia reducida: JPEG para fotos; MP4 de calidad reducida para vídeos
-    fun reducedFile(it: MediaItem): File? =
-        (if (it.mediaType == "video") it.previewPath else it.thumbPath)?.let(::File)?.takeIf { f -> f.exists() }
     fun hasReduced(it: MediaItem) = reducedFile(it) != null
     fun frame(it: MediaItem) = it.thumbPath?.let(::File)?.takeIf { f -> f.exists() }
     fun modelFor(it: MediaItem): Any? = when {
@@ -139,7 +146,8 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
         }
     }
     val ctx = LocalContext.current
-    val current = items.getOrNull(pager.currentPage) ?: return
+    // Tras eliminar la última de la lista, el paginador aún apunta un instante a una página que ya no existe
+    val current = items[pager.currentPage.coerceIn(items.indices)]
     val viewerSettings by vm.settings.collectAsStateWithLifecycle()
     val currentHdr = hdrIds[current.id] == true && viewerSettings.ultraHdr
     androidx.compose.runtime.DisposableEffect(currentHdr) {
@@ -165,7 +173,7 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
             enter = fadeIn(tween(Motion.DURATION)) + slideInVertically(tween(Motion.DURATION, easing = Motion.EmphasizedDecelerate)) { -it },
             exit = fadeOut(tween(160)) + slideOutVertically(tween(Motion.DURATION)) { -it }) {
             Row(
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxWidth().keepTaps()
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .65f), Color.Transparent)))
                     .statusBarsPadding().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -192,12 +200,17 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                 if (hdrIds[current.id] == true) {
                     // Interruptor Ultra HDR, como el de Google Fotos
                     val on = viewerSettings.ultraHdr
-                    Text(stringResource(R.string.hdr_on),
-                        Modifier.padding(start = 6.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(if (on) Color.White else Color.White.copy(alpha = .18f))
-                            .clickable { vm.updateSettings { it.copy(ultraHdr = !on) } }
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        color = if (on) Color.Black else Color.White, style = MaterialTheme.typography.labelMedium)
+                    val press = remember { MutableInteractionSource() }
+                    // Responde en toda la altura de la barra, aunque la píldora se dibuje igual de pequeña
+                    Box(Modifier.height(48.dp).clickable(press, indication = null) { vm.updateSettings { it.copy(ultraHdr = !on) } },
+                        contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.hdr_on),
+                            Modifier.padding(start = 6.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(if (on) Color.White else Color.White.copy(alpha = .18f))
+                                .indication(press, ripple())
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            color = if (on) Color.Black else Color.White, style = MaterialTheme.typography.labelMedium)
+                    }
                 }
                 StateBadge(current.state, Modifier.padding(start = 8.dp, end = 12.dp))
             }
@@ -206,27 +219,14 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
             enter = fadeIn(tween(Motion.DURATION)) + slideInVertically(tween(Motion.DURATION, easing = Motion.EmphasizedDecelerate)) { it },
             exit = fadeOut(tween(160)) + slideOutVertically(tween(Motion.DURATION)) { it }) {
             Row(
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxWidth().keepTaps()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .7f))))
-                    .navigationBarsPadding().padding(top = 28.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                    .navigationBarsPadding().padding(top = 16.dp), // el resto del margen es zona táctil de cada botón
             ) {
                 ViewerAction(Icons.Outlined.Share, stringResource(R.string.share)) {
                     // Se comparte la versión que se está viendo: original o copia reducida (foto o vídeo)
-                    val reduced = reducedFile(current)
-                    val useReduced = reduced != null && (showsReduced(current) || (current.uri == null && originals[current.id] == null))
-                    val uri = if (useReduced) FileProvider.getUriForFile(ctx, ctx.packageName + ".files", reduced!!)
-                    else originals[current.id] ?: current.uri?.let(Uri::parse)
-                    val type = when {
-                        useReduced && current.mediaType == "video" -> "video/mp4"
-                        useReduced -> "image/jpeg"
-                        else -> current.mimeType ?: if (current.mediaType == "video") "video/*" else "image/*"
-                    }
-                    if (uri != null) ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                        this.type = type
-                        putExtra(Intent.EXTRA_STREAM, uri)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }, null))
+                    val source = shareSource(ctx, current, originals[current.id] ?: current.uri?.let(Uri::parse), showsReduced(current))
+                    if (source != null) share(ctx, listOf(source)) else vm.toast(ctx.getString(R.string.share_unavailable))
                 }
                 ViewerAction(Icons.Outlined.Info, stringResource(R.string.info)) { showInfo = true }
                 // Copia de seguridad de esta foto o vídeo en el almacenamiento del PC
@@ -245,6 +245,7 @@ fun ViewerScreen(vm: MainViewModel, startId: Long, onBack: () -> Unit, onConnect
                         fetchOriginal(current) { u -> originals[current.id] = u }
                     }
                 }
+                ViewerAction(Icons.Outlined.Delete, stringResource(R.string.delete)) { askDelete(listOf(current.id)) }
             }
         }
     }
@@ -427,11 +428,24 @@ private fun ZoomableMedia(
     }
 }
 
+/** Las barras no dejan pasar los toques a la foto: fallar un botón por poco ya no esconde los controles. */
+private fun Modifier.keepTaps() = pointerInput(Unit) { detectTapGestures { } }
+
+/** Botón de la barra inferior: responde en toda su columna (icono, texto y márgenes), no solo en el icono. */
 @Composable
-private fun ViewerAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        IconButton(onClick = onClick) { Icon(icon, label, tint = Color.White) }
-        Text(label, color = Color.White, style = MaterialTheme.typography.labelSmall)
+private fun androidx.compose.foundation.layout.RowScope.ViewerAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit,
+) {
+    val press = remember { MutableInteractionSource() }
+    Column(
+        Modifier.weight(1f).clickable(press, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(top = 12.dp, bottom = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(48.dp).indication(press, ripple(bounded = false, radius = 24.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White)
+        }
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
@@ -461,17 +475,23 @@ fun stateLabel(s: ItemState): String = stringResource(
 /** Conmutador «Original / Reducida» del visor. */
 @Composable
 private fun VersionToggle(reduced: Boolean, onSelect: (Boolean) -> Unit) {
-    Row(
-        Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = .18f)).padding(2.dp),
-    ) {
-        listOf(false to R.string.version_original, true to R.string.version_reduced).forEach { (r, label) ->
-            val sel = r == reduced
-            Text(stringResource(label),
-                Modifier.clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(if (sel) Color.White else Color.Transparent)
-                    .clickable { onSelect(r) }
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                color = if (sel) Color.Black else Color.White, style = MaterialTheme.typography.labelMedium)
+    var split by remember { mutableFloatStateOf(0f) } // dónde acaba «Original»
+    val select by androidx.compose.runtime.rememberUpdatedState(onSelect)
+    // La píldora se ve igual, pero también responde por encima y por debajo, en toda la altura de la barra
+    Box(Modifier.height(48.dp).pointerInput(Unit) { detectTapGestures { select(it.x > split) } }, contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = .18f)).padding(2.dp),
+        ) {
+            listOf(false to R.string.version_original, true to R.string.version_reduced).forEach { (r, label) ->
+                val sel = r == reduced
+                Text(stringResource(label),
+                    Modifier.then(if (r) Modifier else Modifier.onSizeChanged { split = it.width.toFloat() })
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (sel) Color.White else Color.Transparent)
+                        .clickable { onSelect(r) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    color = if (sel) Color.Black else Color.White, style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }

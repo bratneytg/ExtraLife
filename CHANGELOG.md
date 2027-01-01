@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 (App Android) — 2027-01-01
+- **Eliminar** fotos y vídeos desde el visor y desde la selección múltiple: pregunta si moverlos a la papelera o borrarlos definitivamente. La copia del PC nunca se borra
+- Lo que solo está en el PC se puede quitar del móvil (su copia ligera) si el PC confirma que conserva el original
+- **Compartir** varias fotos y vídeos a la vez desde la selección múltiple
+- Visor: los botones tienen el mismo aspecto pero responden en toda su columna, y tocar entre ellos ya no esconde los controles
+- Eliminar un archivo que estaba en cola para subir ya no detiene el resto de la cola
+
 ## 0.10.0 (App Android) · 0.11.0 (PC) — 2026-12-27
 - **Fotos por personas**: el PC detecta los rostros, los agrupa por persona y tú les pones nombre una vez. Todo se analiza en el PC (YuNet + SFace, ONNX Runtime); no se envía nada a internet. Está desactivado hasta que pulsas «Activar» (descarga única de 39 MB, verificada con SHA-256)
 - PC, sección **Personas**: grupos con nombre y sin nombre, unir, ocultar, sugerencias («¿También es…?»), fotos de dos personas juntas, «No es esta persona», quién sale en cada foto con recuadro y corrección en el visor, elegir portada, pausar y borrar todos los datos. Filtro por persona en Archivo
