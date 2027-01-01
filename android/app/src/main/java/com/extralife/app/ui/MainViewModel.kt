@@ -18,6 +18,8 @@ import com.extralife.app.data.secure.Pairing
 import com.extralife.app.data.settings.AppSettings
 import com.extralife.app.data.settings.DeleteMode
 import com.extralife.app.domain.ArchiveRules
+import com.extralife.app.domain.RemovalPlan
+import com.extralife.app.domain.RemovalRules
 import com.extralife.app.domain.Selection
 import com.extralife.app.net.ArchivedDevice
 import com.extralife.app.net.FolderStat
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.map
@@ -106,7 +109,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .transform { emit(query()); kotlinx.coroutines.delay(minMs) }
 
     private val whileVisible = SharingStarted.WhileSubscribed(5_000)
-    val items = folderFilter.flatMapLatest { f -> throttled(1_500) { dao.list(f) } }.stateIn(viewModelScope, whileVisible, emptyList())
+    /** Recién eliminados: desaparecen de la galería al momento, sin esperar a la siguiente relectura. */
+    private val hidden = MutableStateFlow(emptySet<Long>())
+    val items = folderFilter.flatMapLatest { f -> throttled(1_500) { dao.list(f) } }
+        .combine(hidden) { list, gone -> if (gone.isEmpty()) list else list.filterNot { it.id in gone } }
+        .stateIn(viewModelScope, whileVisible, emptyList())
     val folders = throttled(3_000) { dao.folderCounts() }.stateIn(viewModelScope, whileVisible, emptyList())
     val summary = throttled(2_000) { dao.stateCounts() }.stateIn(viewModelScope, whileVisible, emptyList())
     val activity = g.db.activity().observe().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
@@ -377,6 +384,85 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         g.settings.addFreed(bytes)
         g.engine.log("FREED", "Liberados ${Restorer.human(bytes)} (${items.size} originales ${if (settings.value.deleteMode == DeleteMode.TRASH) "a la papelera" else "eliminados"})")
         _ui.update { it.copy(message = "Espacio liberado: ${Restorer.human(bytes)}") }
+    }
+
+    // ---------------- Eliminar (visor y selección múltiple) ----------------
+
+    private data class Removal(val trash: Boolean, val phone: List<MediaItem>, val onlyOnPc: List<MediaItem>, val done: Int = 0)
+    private var removal: Removal? = null
+
+    suspend fun itemsById(ids: Collection<Long>): List<MediaItem> = ids.chunked(500).flatMap { dao.getAll(it) }
+
+    fun startRemoval(plan: RemovalPlan, trash: Boolean) { removal = Removal(trash, plan.onPhone, plan.onlyOnPc) }
+
+    /** ¿Quedan archivos del móvil por confirmar con Android? (va por tandas de [DELETE_BATCH]) */
+    fun removalHasMore() = removal?.phone?.isNotEmpty() == true
+
+    fun removalRequest(): PendingIntent {
+        val r = checkNotNull(removal)
+        val uris = r.phone.take(DELETE_BATCH).map { Uri.parse(it.uri) }
+        val resolver = getApplication<Application>().contentResolver
+        return if (r.trash) MediaStore.createTrashRequest(resolver, uris, true) else MediaStore.createDeleteRequest(resolver, uris)
+    }
+
+    /** Android ya ha movido o borrado la tanda. */
+    fun removalAccepted() {
+        val r = removal ?: return
+        val batch = r.phone.take(DELETE_BATCH)
+        removal = r.copy(phone = r.phone.drop(DELETE_BATCH), done = r.done + batch.size)
+        viewModelScope.launch(safe) { forget(batch) }
+    }
+
+    /** Cancelado en el diálogo de Android: lo que falte se queda como estaba. */
+    fun cancelRemoval() {
+        val r = removal ?: return
+        removal = null
+        reportRemoval(r)
+    }
+
+    /** Último paso: quita las copias ligeras de lo que solo está en el PC, si el PC confirma que conserva el original. */
+    fun finishRemoval(onRemoved: () -> Unit) {
+        val r = removal ?: return
+        removal = null
+        if (r.onlyOnPc.isEmpty()) { reportRemoval(r); return }
+        val res = getApplication<Application>()
+        launchBusy(res.getString(R.string.delete_checking)) {
+            val missing = try {
+                r.onlyOnPc.mapNotNull { it.remoteAssetId }.chunked(500).flatMap { g.api.missingOnPc(it) }.toSet()
+            } catch (e: java.io.IOException) {
+                reportRemoval(r, res.getString(R.string.delete_pc_unreachable))
+                return@launchBusy
+            }
+            val safe = RemovalRules.safeToForget(r.onlyOnPc, missing)
+            val kept = r.onlyOnPc.size - safe.size
+            forget(safe)
+            if (safe.isNotEmpty()) onRemoved()
+            reportRemoval(r.copy(done = r.done + safe.size),
+                if (kept > 0) res.resources.getQuantityString(R.plurals.delete_kept, kept, kept) else null)
+        }
+    }
+
+    private fun reportRemoval(r: Removal, extra: String? = null) {
+        val res = getApplication<Application>().resources
+        val text = if (r.done == 0) null else res.getQuantityString(
+            if (r.trash) R.plurals.deleted_trash else R.plurals.deleted_permanent, r.done, r.done)
+        listOfNotNull(text, extra).joinToString(". ").takeIf { it.isNotEmpty() }?.let { toast(it) }
+        if (text != null) viewModelScope.launch(safe) { g.engine.log("DELETED", text) }
+    }
+
+    /** Quita los elementos del índice del móvil junto con sus copias ligeras. Nunca toca el archivo del PC. */
+    private suspend fun forget(list: List<MediaItem>) {
+        if (list.isEmpty()) return
+        val ids = list.map { it.id }.toSet()
+        hidden.update { it + ids }
+        search.update { s -> s.copy(results = s.results.filterNot { it.id in ids }) }
+        person.update { s -> s.copy(photos = s.photos.filterNot { it.id in ids }) }
+        ids.chunked(500).forEach { dao.delete(it) }
+        // Dos archivos idénticos comparten copia ligera (se llama como su hash): solo se borra si ya no la usa nadie
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            for (path in list.flatMap { listOfNotNull(it.thumbPath, it.previewPath) }.filter { it.isNotEmpty() }.distinct())
+                if (dao.countUsing(path) == 0) java.io.File(path).delete()
+        }
     }
 
     // ---------------- Original / restaurar ----------------

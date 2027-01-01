@@ -40,10 +40,12 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -66,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,6 +86,7 @@ import com.extralife.app.ui.components.pressScale
 import com.extralife.app.ui.components.sharedPhoto
 import com.extralife.app.ui.theme.Brand
 import com.extralife.app.ui.theme.Motion
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -111,9 +115,14 @@ fun GalleryScreen(
     var selected by remember { mutableStateOf(setOf<Long>()) }
     val selecting = selected.isNotEmpty()
     androidx.activity.compose.BackHandler(enabled = selecting) { selected = emptySet() }
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val askDelete = rememberDeleteAction(vm, onRemoved = { selected = emptySet() })
     val verified = summary.firstOrNull { it.state == ItemState.VERIFIED }
     val bottom = LocalBottomInset.current
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    // Con la barra plegada el título comparte línea con los botones: solo cabe el número
+    val compactTitle by remember { androidx.compose.runtime.derivedStateOf { scroll.state.collapsedFraction > .5f } }
     val monthFmt = remember { DateTimeFormatter.ofPattern("LLLL yyyy") }
     val look = com.extralife.app.ui.theme.LocalLook.current
     val camera = folders.firstOrNull { MainViewModel.isCamera(it.relativePath) }
@@ -139,7 +148,8 @@ fun GalleryScreen(
             LargeTopAppBar(
                 title = {
                     Text(
-                        if (selecting) stringResource(R.string.selected_n, selected.size) else stringResource(R.string.photos_title),
+                        if (selecting && compactTitle) "${selected.size}"
+                        else if (selecting) stringResource(R.string.selected_n, selected.size) else stringResource(R.string.photos_title),
                         style = MaterialTheme.typography.headlineLarge,
                     )
                 },
@@ -150,6 +160,10 @@ fun GalleryScreen(
                 },
                 actions = {
                     if (selecting) {
+                        IconButton(onClick = { val ids = selected; scope.launch { shareSelection(ctx, vm, ids) } }) {
+                            Icon(Icons.Outlined.Share, stringResource(R.string.share))
+                        }
+                        IconButton(onClick = { askDelete(selected) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.delete)) }
                         TextButton(onClick = {
                             if (pairing == null) onConnect() else vm.buildPreview(Selection.Manual(selected))
                             selected = emptySet()

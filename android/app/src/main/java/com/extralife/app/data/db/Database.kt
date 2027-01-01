@@ -203,6 +203,10 @@ interface MediaDao {
     @Query("UPDATE media_item SET galleryCopyId = :copyId WHERE id = :id")
     suspend fun setGalleryCopy(id: Long, copyId: Long?)
 
+    /** Cuántos elementos usan esta copia ligera (los archivos idénticos la comparten). */
+    @Query("SELECT COUNT(*) FROM media_item WHERE thumbPath = :path OR previewPath = :path")
+    suspend fun countUsing(path: String): Int
+
     @Query("DELETE FROM media_item WHERE id IN (:ids)")
     suspend fun delete(ids: List<Long>)
 }

@@ -115,4 +115,20 @@
     <string name="people_none">The PC has not yet found anyone who appears in several photos from this phone.</string>
     <plurals name="people_photos"><item quantity="one">%d photo</item><item quantity="other">%d photos</item></plurals>
     <plurals name="people_only_pc"><item quantity="one">%d more photo is only on the PC.</item><item quantity="other">%d more photos are only on the PC.</item></plurals>
+    <string name="delete">Delete</string>
+    <string name="delete_trash">Move to trash</string>
+    <string name="delete_permanent">Delete permanently</string>
+    <plurals name="delete_title"><item quantity="one">Delete this item?</item><item quantity="other">Delete %1$d items?</item></plurals>
+    <string name="delete_explain">Items in Android\'s trash can be recovered for 30 days. Deleting permanently removes them from the phone and can\'t be undone.</string>
+    <plurals name="delete_pc_kept"><item quantity="one">%1$d has a copy on the PC: that copy is not deleted.</item><item quantity="other">%1$d have a copy on the PC: those copies are not deleted.</item></plurals>
+    <plurals name="delete_only_pc"><item quantity="one">%1$d is only on the PC: its light copy will be removed from the phone, without going to the trash. The original stays on the PC and you can bring it back from “Restore”.</item><item quantity="other">%1$d are only on the PC: their light copies will be removed from the phone, without going to the trash. The originals stay on the PC and you can bring them back from “Restore”.</item></plurals>
+    <string name="delete_from_phone">Remove from phone</string>
+    <string name="delete_checking">Checking the originals on the PC…</string>
+    <string name="delete_pc_unreachable">Items that are only on the PC were not removed: could not check that the PC still has the originals</string>
+    <plurals name="delete_kept"><item quantity="one">%1$d was not removed: the PC doesn\'t have its original and the phone has the only copy</item><item quantity="other">%1$d were not removed: the PC doesn\'t have their originals and the phone has the only copies</item></plurals>
+    <plurals name="deleted_trash"><item quantity="one">%1$d item deleted (trash)</item><item quantity="other">%1$d items deleted (trash)</item></plurals>
+    <plurals name="deleted_permanent"><item quantity="one">%1$d item deleted from the phone</item><item quantity="other">%1$d items deleted from the phone</item></plurals>
+    <string name="share_unavailable">Only on the PC: download the original first to share it</string>
+    <string name="share_too_many">Android can\'t share that many at once: choose at most %1$d</string>
+    <plurals name="share_skipped"><item quantity="one">%1$d is not shared: it is only on the PC</item><item quantity="other">%1$d are not shared: they are only on the PC</item></plurals>
 </resources>

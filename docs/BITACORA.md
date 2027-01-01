@@ -1,5 +1,14 @@
 # Bitácora de desarrollo
 
+## 2027-01-01 — Eliminar y compartir en el visor y la selección (App 0.11.0)
+- **Petición**: eliminar y compartir dentro de la foto y en la selección múltiple, preguntando papelera o definitivo; botones del visor más fáciles de tocar sin cambiar el diseño.
+- **Eliminar ≠ liberar espacio**: «Liberar espacio» conserva la copia ligera; «Eliminar» quita el elemento de la app (fila, copia ligera y copia en Pictures/ExtraLife). El archivo del PC no se toca. Si se saca de la papelera, el escáner lo vuelve a dar de alta.
+- `ui/screens/ItemActions.kt` (pregunta, tandas de 1000 y compartir), `MainViewModel.startRemoval…finishRemoval`, reglas en `domain/RemovalRules`. Android muestra además su propia confirmación.
+- Lo que solo está en el PC: se comprueba con `assets/check` antes de quitar la copia ligera, porque puede ser la última. Sin conexión no se quita.
+- Las copias ligeras se llaman como el hash, así que dos archivos idénticos la comparten: solo se borra si no la usa nadie.
+- **Botones**: zona táctil de toda la columna en la barra inferior y de 48 dp de alto en «Original/Reducida» y HDR; las barras ya no dejan pasar los toques a la foto.
+- Compilado en GitHub Actions; sin probar en el móvil.
+
 ## 2026-12-27 — Fotos por personas (App 0.10.0, PC 0.11.0)
 - **Petición**: identificar fotos por personas en ambas apps, con una sección más amplia en el PC para poner nombre a los rostros; búsqueda y procesado siempre en el PC.
 - **Modelos** (oficiales de OpenCV en Hugging Face, commit y SHA-256 fijados en `people/FaceModels`; se descargan al pulsar «Activar» a `%LOCALAPPDATA%\ExtraLife\models\faces`): YuNet 2023mar (MIT, 233 KB) detecta la cara y 5 puntos; SFace 2021dec (Apache 2.0, 39 MB) da un vector de 128. Se descartaron los de InsightFace por su licencia no comercial.

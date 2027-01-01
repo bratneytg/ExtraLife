@@ -123,6 +123,7 @@ class Restorer(
         for ((i, item) in queue.withIndex()) {
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             shouldContinue()?.let { return QueueOutcome(ok, fail, it) }
+            if (dao.get(item.id) == null) continue // eliminado por el usuario mientras esperaba
             onProgress(i, queue.size, item.displayName)
             try {
                 restore(item)
